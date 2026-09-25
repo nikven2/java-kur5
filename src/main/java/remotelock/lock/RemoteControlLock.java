@@ -5,6 +5,8 @@ import remotelock.logger.MyLogger;
 
 /**
  * RemoteControlLock
+ * default status: {@link StatusLock}.Locking
+ * default logger: {@link MyLogger}
  */
 public class RemoteControlLock implements Lock {
     private final Logger logger;
