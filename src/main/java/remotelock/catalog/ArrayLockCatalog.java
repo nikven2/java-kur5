@@ -3,6 +3,7 @@ package remotelock.catalog;
 import java.util.Arrays;
 
 import remotelock.lock.Lock;
+import remotelock.lock.StatusLock;
 
 /**
  * ArrayLockCatalog
@@ -59,6 +60,21 @@ public class ArrayLockCatalog implements LockCatalog {
     @Override
     public Lock[] getAll() {
         return Arrays.stream(this.locks).limit(this.size).toArray(Lock[]::new);
+    }
+
+    @Override
+    public int size() {
+        return this.size;
+    }
+
+    @Override
+    public int countByStatus(StatusLock status) {
+        Objects.requireNonNull(status, "status не может быть null");
+
+        return (int) Arrays.stream(this.locks)
+                .limit(this.size)
+                .filter(lock -> lock.status() == status)
+                .count();
     }
 
     private void checkId(int id) {
