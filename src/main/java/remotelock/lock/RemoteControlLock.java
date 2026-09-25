@@ -5,7 +5,7 @@ import remotelock.logger.MyLogger;
 
 /**
  * RemoteControlLock
- * default status: {@link StatusLock}.Locking
+ * default status: {@link StatusLock#LOCKED}
  * default logger: {@link MyLogger}
  */
 public class RemoteControlLock implements Lock {
@@ -36,8 +36,8 @@ public class RemoteControlLock implements Lock {
 
     @Override
     public RemoteControlLock lock() {
-        if (this.status == StatusLock.UNLOCKING) {
-            this.status = StatusLock.LOCKING;
+        if (this.status == StatusLock.UNLOCKED) {
+            this.status = StatusLock.LOCKED;
             this.logger.info("[" + this.lockName + "] Замок заблокирован.");
         } else {
             this.logger.info("[" + this.lockName + "] Команда блокировки проигнорирована: замок уже заблокирован.");
@@ -48,8 +48,8 @@ public class RemoteControlLock implements Lock {
 
     @Override
     public Lock unlock() {
-        if (this.status == StatusLock.LOCKING) {
-            this.status = StatusLock.UNLOCKING;
+        if (this.status == StatusLock.LOCKED) {
+            this.status = StatusLock.UNLOCKED;
             this.logger.info("[" + this.lockName + "] Замок разблокирован.");
         } else {
             this.logger.info("[" + this.lockName + "] Команда разблокировки проигнорирована: замок уже разблокирован.");
@@ -71,7 +71,7 @@ public class RemoteControlLock implements Lock {
 
         public Builder() {
             this.lockName = "lock-" + countIntilization;
-            this.status = StatusLock.LOCKING;
+            this.status = StatusLock.LOCKED;
             this.logger = new MyLogger();
         }
 
