@@ -1,0 +1,82 @@
+package remotelock.catalog;
+
+import java.util.Arrays;
+
+import remotelock.lock.Lock;
+
+/**
+ * ArrayLockCatalog
+ */
+public class ArrayLockCatalog implements LockCatalog {
+    private int size = 0;
+    private Lock[] locks = new Lock[this.calculateNewLength(0)];
+
+    @Override
+    public LockCatalog add(Lock lock) {
+        if (this.locks.length == this.size) {
+            this.locks = this.copy(true);
+        }
+
+        this.locks[this.size] = lock.clone();
+
+        this.size++;
+        return this;
+    }
+
+    @Override
+    public LockCatalog delete(int id) {
+        this.checkId(id);
+        if (id == size - 1) {
+            this.locks[id] = null;
+            this.size--;
+            return this;
+        }
+
+        for (int index = id; index < this.size - 1; index++) {
+            this.locks[index] = this.locks[index + 1];
+        }
+
+        this.locks[this.size - 1] = null;
+        this.size--;
+
+        return this;
+    }
+
+    @Override
+    public LockCatalog replace(int id, Lock lock) {
+        this.checkId(id);
+        this.locks[id] = lock.clone();
+
+        return this;
+    }
+
+    @Override
+    public Lock getById(int id) {
+        this.checkId(id);
+        return this.locks[id].clone();
+    }
+
+    @Override
+    public Lock[] getAll() {
+        return Arrays.stream(this.locks).limit(this.size).toArray(Lock[]::new);
+    }
+
+    private void checkId(int id) {
+        if (id < 0 || id >= this.size) {
+            throw new IndexOutOfBoundsException(
+                    "Нет замка с индексом " + id + ". Количество замков: " + this.size);
+        }
+
+    }
+
+    private Lock[] copy(boolean resize) {
+        return Arrays.stream(this.locks).map(lock -> lock == null ? null : lock.clone())
+                .toArray(size -> new Lock[resize == true ? this.calculateNewLength(size) : size]);
+
+    }
+
+    private int calculateNewLength(int currentLength) {
+        return currentLength == 0 ? 1 : currentLength * 2;
+    }
+
+}
