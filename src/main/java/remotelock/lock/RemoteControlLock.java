@@ -30,6 +30,11 @@ public class RemoteControlLock implements Lock {
     }
 
     @Override
+    public Lock clone() {
+        return new RemoteControlLock(this);
+    }
+
+    @Override
     public RemoteControlLock lock() {
         if (this.status == StatusLock.UNLOCKING) {
             this.status = StatusLock.LOCKING;

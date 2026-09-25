@@ -1,6 +1,8 @@
 package remotelock.lock;
 
 public interface Lock {
+    Lock clone();
+
     Lock lock();
 
     Lock unlock();
