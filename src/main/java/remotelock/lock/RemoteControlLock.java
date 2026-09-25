@@ -1,5 +1,7 @@
 package remotelock.lock;
 
+import java.util.Objects;
+
 import remotelock.logger.Logger;
 import remotelock.logger.MyLogger;
 
@@ -9,11 +11,21 @@ import remotelock.logger.MyLogger;
  * default logger: {@link MyLogger}
  */
 public class RemoteControlLock implements Lock {
-    private static int countIntilization = 0;
+    private static int initializationCount = 0;
     private final Logger logger;
 
     private String lockName;
     private StatusLock status;
+
+    public RemoteControlLock() {
+        this(new Builder());
+    }
+
+    public RemoteControlLock(String lockName, StatusLock status) {
+        this(new Builder()
+                .lockName(lockName)
+                .status(status));
+    }
 
     public RemoteControlLock(RemoteControlLock lock) {
         this.lockName = lock.lockName;
@@ -22,11 +34,11 @@ public class RemoteControlLock implements Lock {
     }
 
     private RemoteControlLock(Builder builder) {
-        this.lockName = builder.lockName;
-        this.logger = builder.logger;
-        this.status = builder.status;
+        this.lockName = requireName(builder.lockName);
+        this.logger = Objects.requireNonNull(builder.logger, "logger не может быть null");
+        this.status = Objects.requireNonNull(builder.status, "status не может быть null");
 
-        countIntilization++;
+        initializationCount++;
     }
 
     @Override
@@ -89,7 +101,7 @@ public class RemoteControlLock implements Lock {
         private StatusLock status;
 
         public Builder() {
-            this.lockName = "lock-" + countIntilization;
+            this.lockName = "lock-" + initializationCount;
             this.status = StatusLock.LOCKED;
             this.logger = new MyLogger();
         }
