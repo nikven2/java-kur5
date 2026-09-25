@@ -8,4 +8,8 @@ public interface Lock {
     Lock unlock();
 
     StatusLock status();
+
+    String name();
+
+    Lock rename(String name);
 }

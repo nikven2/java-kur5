@@ -64,6 +64,25 @@ public class RemoteControlLock implements Lock {
         return this.status;
     }
 
+    @Override
+    public String name() {
+        return this.lockName;
+    }
+
+    @Override
+    public Lock rename(String name) {
+        this.lockName = requireName(name);
+        return this;
+    }
+
+    private static String requireName(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Имя замка не может быть пустым");
+        }
+
+        return name;
+    }
+
     public static class Builder {
         private String lockName;
         private Logger logger;
