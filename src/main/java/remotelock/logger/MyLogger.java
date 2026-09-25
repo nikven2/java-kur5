@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
 public class MyLogger implements Logger {
 
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
-    private static final Path LOG_FILE = Paths.get("remote-locks-logs.java");
+    private static final Path LOG_FILE = Paths.get("remote-locks.log");
 
     @Override
     public void info(Object... values) {
