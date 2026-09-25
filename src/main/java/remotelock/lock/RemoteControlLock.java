@@ -9,22 +9,27 @@ import remotelock.logger.MyLogger;
  * default logger: {@link MyLogger}
  */
 public class RemoteControlLock implements Lock {
+    private static int countIntilization = 0;
     private final Logger logger;
 
+    private String lockName;
     private StatusLock status;
 
     private RemoteControlLock(Builder builder) {
+        this.lockName = builder.lockName;
         this.logger = builder.logger;
         this.status = builder.status;
+
+        countIntilization++;
     }
 
     @Override
     public RemoteControlLock lock() {
         if (this.status == StatusLock.UNLOCKING) {
             this.status = StatusLock.LOCKING;
-            this.logger.info("Замок заблокирован.");
+            this.logger.info("[" + this.lockName + "] Замок заблокирован.");
         } else {
-            this.logger.info("Команда блокировки проигнорирована: замок уже заблокирован.");
+            this.logger.info("[" + this.lockName + "] Команда блокировки проигнорирована: замок уже заблокирован.");
         }
 
         return this;
@@ -34,9 +39,9 @@ public class RemoteControlLock implements Lock {
     public Lock unlock() {
         if (this.status == StatusLock.LOCKING) {
             this.status = StatusLock.UNLOCKING;
-            this.logger.info("Замок разблокирован.");
+            this.logger.info("[" + this.lockName + "] Замок разблокирован.");
         } else {
-            this.logger.info("Команда разблокировки проигнорирована: замок уже разблокирован.");
+            this.logger.info("[" + this.lockName + "] Команда разблокировки проигнорирована: замок уже разблокирован.");
         }
 
         return this;
@@ -44,15 +49,17 @@ public class RemoteControlLock implements Lock {
 
     @Override
     public StatusLock status() {
-        this.logger.info("Запрошено состояние замка: " + this.status + ".");
+        this.logger.info("[" + this.lockName + "] Запрошено состояние замка: " + this.status + ".");
         return this.status;
     }
 
     public static class Builder {
+        private String lockName;
         private Logger logger;
         private StatusLock status;
 
         public Builder() {
+            this.lockName = "lock-" + countIntilization;
             this.status = StatusLock.LOCKING;
             this.logger = new MyLogger();
         }
@@ -64,6 +71,11 @@ public class RemoteControlLock implements Lock {
 
         public Builder logger(Logger logger) {
             this.logger = logger;
+            return this;
+        }
+
+        public Builder lockName(String lockName) {
+            this.lockName = lockName;
             return this;
         }
 
