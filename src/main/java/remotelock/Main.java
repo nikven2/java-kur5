@@ -21,5 +21,7 @@ public class Main {
                 .add(defaultLock)
                 .add(entranceLock)
                 .add(garageLock);
+
+        new ConsoleMenu(catalog).run();
     }
 }
