@@ -1,4 +1,4 @@
-package remote_lock;
+package remotelock;
 
 public class Main {
     public static void main(String[] args) {
