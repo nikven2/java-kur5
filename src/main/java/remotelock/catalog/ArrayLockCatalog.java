@@ -93,8 +93,9 @@ public class ArrayLockCatalog implements LockCatalog {
     }
 
     private Lock[] copy(boolean resize) {
-        return Arrays.stream(this.locks).map(lock -> lock == null ? null : lock.clone())
-                .toArray(size -> new Lock[resize ? this.calculateNewLength(size) : size]);
+        Lock[] copy = Arrays.stream(this.locks).map(lock -> lock == null ? null : lock.clone())
+                .toArray(Lock[]::new);
+        return Arrays.copyOf(copy, resize ? this.calculateNewLength(size) : size);
 
     }
 
