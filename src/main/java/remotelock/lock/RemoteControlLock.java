@@ -15,6 +15,12 @@ public class RemoteControlLock implements Lock {
     private String lockName;
     private StatusLock status;
 
+    public RemoteControlLock(RemoteControlLock lock) {
+        this.lockName = lock.lockName;
+        this.logger = lock.logger;
+        this.status = lock.status;
+    }
+
     private RemoteControlLock(Builder builder) {
         this.lockName = builder.lockName;
         this.logger = builder.logger;
