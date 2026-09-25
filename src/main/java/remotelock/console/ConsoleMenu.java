@@ -47,35 +47,35 @@ public final class ConsoleMenu {
 
     private void printMainMenu() {
         System.out.println();
-        System.out.println(DIVIDER);
-        System.out.println("1. Показать все замки");
-        System.out.println("2. Изменить замок");
-        System.out.println("3. Добавить замок");
-        System.out.println("4. Удалить замок");
-        System.out.println("5. Вычислить количество замков по состоянию");
-        System.out.println("0. Выйти из программы");
-        System.out.println(DIVIDER);
+        System.out.println(ConsoleFormatter.divider(DIVIDER));
+        System.out.println(ConsoleFormatter.menuItem(1, "Показать все замки"));
+        System.out.println(ConsoleFormatter.menuItem(2, "Изменить замок"));
+        System.out.println(ConsoleFormatter.menuItem(3, "Добавить замок"));
+        System.out.println(ConsoleFormatter.menuItem(4, "Удалить замок"));
+        System.out.println(ConsoleFormatter.menuItem(5, "Вычислить количество замков по состоянию"));
+        System.out.println(ConsoleFormatter.menuItem(0, "Выйти из программы"));
+        System.out.println(ConsoleFormatter.divider(DIVIDER));
     }
 
     private void showLocks() {
         Lock[] locks = this.catalog.getAll();
 
         System.out.println();
-        System.out.println("ЗАМКИ");
-        System.out.println(DIVIDER);
+        System.out.println(ConsoleFormatter.heading("ЗАМКИ"));
+        System.out.println(ConsoleFormatter.divider(DIVIDER));
 
         if (locks.length == 0) {
-            System.out.println("Каталог пуст.");
+            System.out.println(ConsoleFormatter.warning("Каталог пуст."));
             return;
         }
 
         for (int index = 0; index < locks.length; index++) {
             Lock lock = locks[index];
             System.out.printf(
-                    "%d. %s — %s%n",
-                    index + 1,
-                    lock.name(),
-                    this.statusName(lock.status()));
+                    "%s %s — %s%n",
+                    ConsoleFormatter.index(index + 1),
+                    ConsoleFormatter.lockName(lock.name()),
+                    ConsoleFormatter.status(lock.status()));
         }
     }
 
@@ -89,10 +89,10 @@ public final class ConsoleMenu {
         Lock lock = this.catalog.getById(index);
 
         System.out.println();
-        System.out.println("1. Изменить название");
-        System.out.println("2. Заблокировать");
-        System.out.println("3. Разблокировать");
-        System.out.println("0. Отмена");
+        System.out.println(ConsoleFormatter.menuItem(1, "Изменить название"));
+        System.out.println(ConsoleFormatter.menuItem(2, "Заблокировать"));
+        System.out.println(ConsoleFormatter.menuItem(3, "Разблокировать"));
+        System.out.println(ConsoleFormatter.menuItem(0, "Отмена"));
 
         int action = this.input.readInt("Выберите изменение: ", 0, 3);
 
@@ -107,7 +107,7 @@ public final class ConsoleMenu {
         }
 
         this.catalog.replace(index, lock);
-        System.out.println("Изменения сохранены.");
+        System.out.println(ConsoleFormatter.success("Изменения сохранены."));
     }
 
     private void addLock() {
@@ -115,7 +115,7 @@ public final class ConsoleMenu {
         StatusLock status = this.readStatus();
 
         this.catalog.add(new RemoteControlLock(name, status));
-        System.out.println("Замок добавлен.");
+        System.out.println(ConsoleFormatter.success("Замок добавлен."));
     }
 
     private void deleteLock() {
@@ -127,7 +127,7 @@ public final class ConsoleMenu {
 
         String name = this.catalog.getById(index).name();
         this.catalog.delete(index);
-        System.out.println("Замок «" + name + "» удалён.");
+        System.out.println(ConsoleFormatter.success("Замок «" + name + "» удалён."));
     }
 
     private void calculateParameter() {
@@ -135,16 +135,16 @@ public final class ConsoleMenu {
         int unlocked = this.catalog.countByStatus(StatusLock.UNLOCKED);
 
         System.out.println();
-        System.out.println("РАСЧЁТ ПАРАМЕТРА");
-        System.out.println(DIVIDER);
-        System.out.println("Всего замков: " + this.catalog.size());
-        System.out.println("Заблокировано: " + locked);
-        System.out.println("Разблокировано: " + unlocked);
+        System.out.println(ConsoleFormatter.heading("РАСЧЁТ ПАРАМЕТРА"));
+        System.out.println(ConsoleFormatter.divider(DIVIDER));
+        System.out.println("Всего замков: " + ConsoleFormatter.value(this.catalog.size()));
+        System.out.println("Заблокировано: " + ConsoleFormatter.value(locked));
+        System.out.println("Разблокировано: " + ConsoleFormatter.value(unlocked));
     }
 
     private int readLockIndex(String prompt) {
         if (this.catalog.size() == 0) {
-            System.out.println("Каталог пуст.");
+            System.out.println(ConsoleFormatter.warning("Каталог пуст."));
             return -1;
         }
 
@@ -154,24 +154,17 @@ public final class ConsoleMenu {
     }
 
     private StatusLock readStatus() {
-        System.out.println("1. Заблокирован");
-        System.out.println("2. Разблокирован");
+        System.out.println(ConsoleFormatter.menuItem(1, "Заблокирован"));
+        System.out.println(ConsoleFormatter.menuItem(2, "Разблокирован"));
 
         int value = this.input.readInt("Начальное состояние: ", 1, 2);
         return value == 1 ? StatusLock.LOCKED : StatusLock.UNLOCKED;
     }
 
-    private String statusName(StatusLock status) {
-        return switch (status) {
-            case LOCKED -> "заблокирован";
-            case UNLOCKED -> "разблокирован";
-        };
-    }
-
     private void printGoodbye() {
         System.out.println();
-        System.out.println("╔" + "═".repeat(52) + "╗");
-        System.out.println("║          Работа программы завершена.             ║");
-        System.out.println("╚" + "═".repeat(52) + "╝");
+        System.out.println(ConsoleFormatter.banner("╔" + "═".repeat(52) + "╗"));
+        System.out.println(ConsoleFormatter.banner("║          Работа программы завершена.             ║"));
+        System.out.println(ConsoleFormatter.banner("╚" + "═".repeat(52) + "╝"));
     }
 }

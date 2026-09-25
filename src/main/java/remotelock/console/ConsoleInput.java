@@ -7,7 +7,7 @@ final class ConsoleInput {
 
     int readInt(String prompt, int min, int max) {
         while (true) {
-            System.out.print(prompt);
+            System.out.print(ConsoleFormatter.prompt(prompt));
             String value = this.scanner.nextLine().trim();
 
             try {
@@ -20,20 +20,21 @@ final class ConsoleInput {
                 // Сообщение об ошибке выводится ниже для всех некорректных значений.
             }
 
-            System.out.printf("Введите целое число от %d до %d.%n", min, max);
+            System.out.println(ConsoleFormatter.error(
+                    "Введите целое число от " + min + " до " + max + "."));
         }
     }
 
     String readRequiredString(String prompt) {
         while (true) {
-            System.out.print(prompt);
+            System.out.print(ConsoleFormatter.prompt(prompt));
             String value = this.scanner.nextLine().trim();
 
             if (!value.isEmpty()) {
                 return value;
             }
 
-            System.out.println("Значение не может быть пустым.");
+            System.out.println(ConsoleFormatter.error("Значение не может быть пустым."));
         }
     }
 }
