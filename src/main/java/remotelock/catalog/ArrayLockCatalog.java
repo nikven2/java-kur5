@@ -1,6 +1,7 @@
 package remotelock.catalog;
 
 import java.util.Arrays;
+import java.util.Objects;
 
 import remotelock.lock.Lock;
 import remotelock.lock.StatusLock;
@@ -14,6 +15,8 @@ public class ArrayLockCatalog implements LockCatalog {
 
     @Override
     public LockCatalog add(Lock lock) {
+        Objects.requireNonNull(lock, "lock не может быть null");
+
         if (this.locks.length == this.size) {
             this.locks = this.copy(true);
         }
@@ -46,6 +49,7 @@ public class ArrayLockCatalog implements LockCatalog {
     @Override
     public LockCatalog replace(int id, Lock lock) {
         this.checkId(id);
+        Objects.requireNonNull(lock, "lock не может быть null");
         this.locks[id] = lock.clone();
 
         return this;
@@ -59,7 +63,10 @@ public class ArrayLockCatalog implements LockCatalog {
 
     @Override
     public Lock[] getAll() {
-        return Arrays.stream(this.locks).limit(this.size).toArray(Lock[]::new);
+        return Arrays.stream(this.locks)
+                .limit(this.size)
+                .map(Lock::clone)
+                .toArray(Lock[]::new);
     }
 
     @Override
@@ -87,7 +94,7 @@ public class ArrayLockCatalog implements LockCatalog {
 
     private Lock[] copy(boolean resize) {
         return Arrays.stream(this.locks).map(lock -> lock == null ? null : lock.clone())
-                .toArray(size -> new Lock[resize == true ? this.calculateNewLength(size) : size]);
+                .toArray(size -> new Lock[resize ? this.calculateNewLength(size) : size]);
 
     }
 
