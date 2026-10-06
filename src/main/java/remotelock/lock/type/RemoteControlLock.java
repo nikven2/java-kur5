@@ -1,5 +1,6 @@
-package remotelock.lock;
+package remotelock.lock.type;
 
+import remotelock.lock.Lock;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class RemoteControlLock extends Lock {
