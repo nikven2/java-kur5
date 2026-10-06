@@ -12,13 +12,27 @@ public final class RemoteControlLock extends Lock {
 
     private boolean remoteControlEnabled;
     private boolean autoLockEnabled;
-
     private int batteryLevel;
     private int signalLevel;
     private int remoteOperationsCount;
 
     public RemoteControlLock(String lockName) {
         super(lockName);
+
+        this.remoteControlEnabled = false;
+        this.autoLockEnabled = false;
+        this.batteryLevel = MAX_BATTERY_LEVEL;
+        this.signalLevel = MAX_SIGNAL_LEVEL;
+        this.remoteOperationsCount = 0;
+    }
+
+    public RemoteControlLock(
+            String lockName,
+            String manufacturer,
+            String model,
+            String material,
+            String... keys) {
+        super(lockName, manufacturer, model, material, keys);
 
         this.remoteControlEnabled = false;
         this.autoLockEnabled = false;

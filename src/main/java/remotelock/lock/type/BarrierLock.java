@@ -10,12 +10,26 @@ public final class BarrierLock extends Lock {
     private boolean automaticModeEnabled;
     private boolean vehicleDetected;
     private boolean obstacleDetected;
-
     private int motorTemperature;
     private int passageCount;
 
     public BarrierLock(String lockName) {
         super(lockName);
+
+        this.automaticModeEnabled = false;
+        this.vehicleDetected = false;
+        this.obstacleDetected = false;
+        this.motorTemperature = MIN_MOTOR_TEMPERATURE;
+        this.passageCount = 0;
+    }
+
+    public BarrierLock(
+            String lockName,
+            String manufacturer,
+            String model,
+            String material,
+            String... keys) {
+        super(lockName, manufacturer, model, material, keys);
 
         this.automaticModeEnabled = false;
         this.vehicleDetected = false;

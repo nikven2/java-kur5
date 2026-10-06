@@ -28,6 +28,22 @@ public final class SafeLock extends Lock {
         this.vibrationLevel = MIN_VIBRATION_LEVEL;
     }
 
+    public SafeLock(
+            String lockName,
+            String manufacturer,
+            String model,
+            String material,
+            String accessCode,
+            String... keys) {
+        super(lockName, manufacturer, model, material, keys);
+
+        this.accessCode = requireAccessCode(accessCode);
+        this.alarmEnabled = true;
+        this.blocked = false;
+        this.failedAttempts = 0;
+        this.vibrationLevel = MIN_VIBRATION_LEVEL;
+    }
+
     private SafeLock(SafeLock lock) {
         super(lock);
 
@@ -36,6 +52,11 @@ public final class SafeLock extends Lock {
         this.blocked = lock.blocked;
         this.failedAttempts = lock.failedAttempts;
         this.vibrationLevel = lock.vibrationLevel;
+    }
+
+    @Override
+    public SafeLock unlock() {
+        throw new IllegalStateException("Для разблокировки сейфа требуется код доступа");
     }
 
     public SafeLock unlock(String accessCode) {
@@ -146,6 +167,6 @@ public final class SafeLock extends Lock {
                     "Код сейфа не может быть пустым");
         }
 
-        return accessCode;
+        return accessCode.trim();
     }
 }
