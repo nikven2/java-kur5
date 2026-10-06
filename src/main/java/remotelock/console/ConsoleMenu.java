@@ -9,6 +9,7 @@ import remotelock.lock.type.SafeLock;
 
 public final class ConsoleMenu {
     private static final String DIVIDER = "─".repeat(90);
+    private static final String CLEAR_SCREEN = "\033[H\033[2J";
 
     private final LockCatalog catalog;
     private final ConsoleInput input;
@@ -19,128 +20,258 @@ public final class ConsoleMenu {
     }
 
     public void run() {
-        this.printWelcome();
-
         while (true) {
-            this.printMainMenu();
-            int command = this.input.readInt("Выберите действие: ", 0, 6);
+            clearScreen();
+            printWelcome();
+            printMainMenu();
+
+            int command = this.input.readInt("Выберите действие: ", 0, 4);
 
             try {
                 switch (command) {
-                    case 1 -> this.showLocks();
-                    case 2 -> this.changeLock();
-                    case 3 -> this.useLock();
-                    case 4 -> this.addLock();
-                    case 5 -> this.deleteLock();
-                    case 6 -> this.calculateParameter();
+                    case 1 -> this.selectLock();
+                    case 2 -> this.addLock();
+                    case 3 -> this.deleteLock();
+                    case 4 -> this.showStatistics();
                     case 0 -> {
+                        clearScreen();
                         this.printGoodbye();
                         return;
                     }
                     default -> throw new IllegalStateException("Неизвестная команда: " + command);
                 }
             } catch (IllegalArgumentException | IllegalStateException exception) {
+                System.out.println();
                 System.out.println(ConsoleFormatter.error(exception.getMessage()));
+                this.input.waitForEnter();
             }
         }
     }
 
     private void printWelcome() {
-        System.out.println();
         System.out.println(ConsoleFormatter.banner("╔" + "═".repeat(88) + "╗"));
         System.out.println(ConsoleFormatter.banner("║                              СИСТЕМА УПРАВЛЕНИЯ ЗАМКАМИ                             ║"));
         System.out.println(ConsoleFormatter.banner("╚" + "═".repeat(88) + "╝"));
+        System.out.println();
     }
 
     private void printMainMenu() {
-        System.out.println();
         System.out.println(ConsoleFormatter.divider(DIVIDER));
-        System.out.println(ConsoleFormatter.menuItem(1, "Показать все замки"));
-        System.out.println(ConsoleFormatter.menuItem(2, "Изменить свойства замка"));
-        System.out.println(ConsoleFormatter.menuItem(3, "Выполнить действие с замком"));
-        System.out.println(ConsoleFormatter.menuItem(4, "Добавить замок"));
-        System.out.println(ConsoleFormatter.menuItem(5, "Удалить замок"));
-        System.out.println(ConsoleFormatter.menuItem(6, "Вычислить количество замков по состоянию"));
+        System.out.println(ConsoleFormatter.menuItem(1, "Выбрать устройство"));
+        System.out.println(ConsoleFormatter.menuItem(2, "Добавить устройство"));
+        System.out.println(ConsoleFormatter.menuItem(3, "Удалить устройство"));
+        System.out.println(ConsoleFormatter.menuItem(4, "Статистика"));
         System.out.println(ConsoleFormatter.menuItem(0, "Выйти из программы"));
         System.out.println(ConsoleFormatter.divider(DIVIDER));
     }
 
-    private void showLocks() {
-        Lock[] locks = this.catalog.getAll();
-
-        System.out.println();
-        System.out.println(ConsoleFormatter.heading("ЗАМКИ"));
-        System.out.println(ConsoleFormatter.divider(DIVIDER));
-
-        if (locks.length == 0) {
+    private void selectLock() {
+        if (this.catalog.size() == 0) {
+            clearScreen();
             System.out.println(ConsoleFormatter.warning("Каталог пуст."));
+            this.input.waitForEnter();
             return;
         }
 
-        for (int index = 0; index < locks.length; index++) {
-            this.printLock(index + 1, locks[index]);
+        clearScreen();
+        this.printLockList("ВЫБОР УСТРОЙСТВА");
+
+        int number = this.input.readInt("Номер устройства (0 — назад): ", 0, this.catalog.size());
+        if (number == 0) {
+            return;
+        }
+
+        this.openLock(number - 1);
+    }
+
+    private void openLock(int index) {
+        Lock lock = this.catalog.get(index);
+
+        while (true) {
+            clearScreen();
+            this.printSelectedLock(lock);
+            System.out.println();
+            System.out.println(ConsoleFormatter.menuItem(1, "Выполнить действие"));
+            System.out.println(ConsoleFormatter.menuItem(2, "Изменить свойства"));
+            System.out.println(ConsoleFormatter.menuItem(3, "Подробная информация"));
+            System.out.println(ConsoleFormatter.menuItem(0, "Назад к списку устройств"));
+            System.out.println(ConsoleFormatter.divider(DIVIDER));
+
+            int command = this.input.readInt("Выберите действие: ", 0, 3);
+
+            if (command == 0) {
+                return;
+            }
+
+            try {
+                switch (command) {
+                    case 1 -> {
+                        clearScreen();
+                        String message = this.useLock(lock);
+                        this.catalog.replace(index, lock);
+
+                        if (message != null) {
+                            System.out.println();
+                            System.out.println(ConsoleFormatter.success(message));
+                            this.input.waitForEnter();
+                        }
+                    }
+                    case 2 -> {
+                        clearScreen();
+                        boolean changed = this.changeLock(lock);
+                        this.catalog.replace(index, lock);
+
+                        if (changed) {
+                            System.out.println();
+                            System.out.println(ConsoleFormatter.success("Изменения сохранены."));
+                            this.input.waitForEnter();
+                        }
+                    }
+                    case 3 -> {
+                        clearScreen();
+                        this.printLockDetails(lock);
+                        System.out.println();
+                        this.input.waitForEnter();
+                    }
+                    default -> throw new IllegalStateException("Неизвестная команда: " + command);
+                }
+            } catch (IllegalArgumentException | IllegalStateException exception) {
+                this.catalog.replace(index, lock);
+                System.out.println();
+                System.out.println(ConsoleFormatter.error(exception.getMessage()));
+                this.input.waitForEnter();
+            }
         }
     }
 
-    private void printLock(int number, Lock lock) {
-        System.out.printf(
-                "%s %s [ID: %s, %s] — %s%n",
-                ConsoleFormatter.index(number),
-                ConsoleFormatter.lockName(lock.name()),
-                ConsoleFormatter.value(lock.id()),
-                this.lockType(lock),
-                ConsoleFormatter.status(lock.status()));
-
-        System.out.printf(
-                "   производитель: %s, модель: %s, материал: %s, ключи: %s%n",
-                ConsoleFormatter.value(lock.manufacturer()),
-                ConsoleFormatter.value(lock.model()),
-                ConsoleFormatter.value(lock.material()),
-                ConsoleFormatter.value(this.formatKeys(lock.keys())));
+    private String useLock(Lock lock) {
+        System.out.println(ConsoleFormatter.heading("ДЕЙСТВИЯ: " + lock.name()));
+        System.out.println(ConsoleFormatter.divider(DIVIDER));
 
         if (lock instanceof RemoteControlLock remoteLock) {
-            System.out.printf(
-                    "   удалённое управление: %s, автоблокировка: %s, батарея: %s%%, сигнал: %s%%, удалённых операций: %s%n",
-                    this.enabled(remoteLock.remoteControlEnabled()),
-                    this.enabled(remoteLock.autoLockEnabled()),
-                    ConsoleFormatter.value(remoteLock.batteryLevel()),
-                    ConsoleFormatter.value(remoteLock.signalLevel()),
-                    ConsoleFormatter.value(remoteLock.remoteOperationsCount()));
-            return;
+            return this.useRemoteControlLock(remoteLock);
         }
 
         if (lock instanceof BarrierLock barrierLock) {
-            System.out.printf(
-                    "   автоматический режим: %s, автомобиль: %s, препятствие: %s, температура двигателя: %s°C, проездов: %s%n",
-                    this.enabled(barrierLock.automaticModeEnabled()),
-                    this.detected(barrierLock.vehicleDetected()),
-                    this.detected(barrierLock.obstacleDetected()),
-                    ConsoleFormatter.value(barrierLock.motorTemperature()),
-                    ConsoleFormatter.value(barrierLock.passageCount()));
-            return;
+            return this.useBarrierLock(barrierLock);
         }
 
         if (lock instanceof SafeLock safeLock) {
-            System.out.printf(
-                    "   сигнализация: %s, блокировка: %s, неудачных попыток: %s, вибрация: %s%n",
-                    this.enabled(safeLock.alarmEnabled()),
-                    this.enabled(safeLock.blocked()),
-                    ConsoleFormatter.value(safeLock.failedAttempts()),
-                    ConsoleFormatter.value(safeLock.vibrationLevel()));
+            return this.useSafeLock(safeLock);
         }
+
+        return this.useBaseLock(lock);
     }
 
-    private void changeLock() {
-        int index = this.readLockIndex("Номер изменяемого замка (0 — отмена): ");
+    private String useBaseLock(Lock lock) {
+        System.out.println(ConsoleFormatter.menuItem(1, "Запереть"));
+        System.out.println(ConsoleFormatter.menuItem(2, "Разблокировать"));
+        System.out.println(ConsoleFormatter.menuItem(0, "Назад"));
 
-        if (index == -1) {
-            return;
-        }
+        int action = this.input.readInt("Выберите действие: ", 0, 2);
 
-        Lock lock = this.catalog.getById(index);
+        return switch (action) {
+            case 1 -> {
+                lock.lock();
+                yield "Устройство заперто.";
+            }
+            case 2 -> {
+                lock.unlock();
+                yield "Устройство разблокировано.";
+            }
+            case 0 -> null;
+            default -> throw new IllegalStateException("Неизвестное действие: " + action);
+        };
+    }
 
-        System.out.println();
-        System.out.println(ConsoleFormatter.heading("ИЗМЕНЕНИЕ СВОЙСТВ"));
+    private String useRemoteControlLock(RemoteControlLock lock) {
+        System.out.println(ConsoleFormatter.menuItem(1, "Запереть локально"));
+        System.out.println(ConsoleFormatter.menuItem(2, "Разблокировать локально"));
+        System.out.println(ConsoleFormatter.menuItem(3, "Запереть удалённо"));
+        System.out.println(ConsoleFormatter.menuItem(4, "Разблокировать удалённо"));
+        System.out.println(ConsoleFormatter.menuItem(0, "Назад"));
+
+        int action = this.input.readInt("Выберите действие: ", 0, 4);
+
+        return switch (action) {
+            case 1 -> {
+                lock.lock();
+                yield "Замок заперт.";
+            }
+            case 2 -> {
+                lock.unlock();
+                yield "Замок разблокирован.";
+            }
+            case 3 -> {
+                lock.remoteLock();
+                yield "Удалённая команда выполнена: замок заперт.";
+            }
+            case 4 -> {
+                lock.remoteUnlock();
+                yield "Удалённая команда выполнена: замок разблокирован.";
+            }
+            case 0 -> null;
+            default -> throw new IllegalStateException("Неизвестное действие: " + action);
+        };
+    }
+
+    private String useBarrierLock(BarrierLock lock) {
+        System.out.println(ConsoleFormatter.menuItem(1, "Поднять шлагбаум"));
+        System.out.println(ConsoleFormatter.menuItem(2, "Опустить шлагбаум"));
+        System.out.println(ConsoleFormatter.menuItem(3, "Обработать появление автомобиля"));
+        System.out.println(ConsoleFormatter.menuItem(0, "Назад"));
+
+        int action = this.input.readInt("Выберите действие: ", 0, 3);
+
+        return switch (action) {
+            case 1 -> {
+                lock.raiseBarrier();
+                yield "Шлагбаум поднят.";
+            }
+            case 2 -> {
+                lock.lowerBarrier();
+                yield "Шлагбаум опущен.";
+            }
+            case 3 -> {
+                lock.processVehicle();
+                yield lock.vehicleDetected()
+                        ? "Автомобиль обнаружен и обработан."
+                        : "Автомобиль не обнаружен.";
+            }
+            case 0 -> null;
+            default -> throw new IllegalStateException("Неизвестное действие: " + action);
+        };
+    }
+
+    private String useSafeLock(SafeLock lock) {
+        System.out.println(ConsoleFormatter.menuItem(1, "Запереть сейф"));
+        System.out.println(ConsoleFormatter.menuItem(2, "Разблокировать сейф по коду"));
+        System.out.println(ConsoleFormatter.menuItem(3, "Сбросить блокировку ввода кода"));
+        System.out.println(ConsoleFormatter.menuItem(0, "Назад"));
+
+        int action = this.input.readInt("Выберите действие: ", 0, 3);
+
+        return switch (action) {
+            case 1 -> {
+                lock.lock();
+                yield "Сейф заперт.";
+            }
+            case 2 -> {
+                lock.unlock(this.input.readRequiredString("Код доступа: "));
+                yield "Сейф разблокирован.";
+            }
+            case 3 -> {
+                lock.resetBlocking(this.input.readRequiredString("Код доступа: "));
+                yield "Блокировка ввода кода сброшена.";
+            }
+            case 0 -> null;
+            default -> throw new IllegalStateException("Неизвестное действие: " + action);
+        };
+    }
+
+    private boolean changeLock(Lock lock) {
+        System.out.println(ConsoleFormatter.heading("СВОЙСТВА: " + lock.name()));
+        System.out.println(ConsoleFormatter.divider(DIVIDER));
         System.out.println(ConsoleFormatter.menuItem(1, "Изменить название"));
         System.out.println(ConsoleFormatter.menuItem(2, "Изменить производителя"));
         System.out.println(ConsoleFormatter.menuItem(3, "Изменить модель"));
@@ -148,8 +279,8 @@ public final class ConsoleMenu {
         System.out.println(ConsoleFormatter.menuItem(5, "Заменить основной ключ"));
         System.out.println(ConsoleFormatter.menuItem(6, "Добавить ключ"));
         System.out.println(ConsoleFormatter.menuItem(7, "Удалить ключ"));
-        System.out.println(ConsoleFormatter.menuItem(8, "Изменить специальные свойства"));
-        System.out.println(ConsoleFormatter.menuItem(0, "Отмена"));
+        System.out.println(ConsoleFormatter.menuItem(8, "Специальные свойства"));
+        System.out.println(ConsoleFormatter.menuItem(0, "Назад"));
 
         int action = this.input.readInt("Выберите изменение: ", 0, 8);
 
@@ -161,42 +292,44 @@ public final class ConsoleMenu {
             case 5 -> lock.replaceKey(this.input.readRequiredString("Новый основной ключ: "));
             case 6 -> lock.addKey(this.input.readRequiredString("Добавляемый ключ: "));
             case 7 -> lock.removeKey(this.input.readRequiredString("Удаляемый ключ: "));
-            case 8 -> this.changeSpecificProperties(lock);
+            case 8 -> {
+                return this.changeSpecificProperties(lock);
+            }
             case 0 -> {
-                return;
+                return false;
             }
             default -> throw new IllegalStateException("Неизвестное действие: " + action);
         }
 
-        this.catalog.replace(index, lock);
-        System.out.println(ConsoleFormatter.success("Изменения сохранены."));
+        return true;
     }
 
-    private void changeSpecificProperties(Lock lock) {
+    private boolean changeSpecificProperties(Lock lock) {
+        clearScreen();
+        System.out.println(ConsoleFormatter.heading("СПЕЦИАЛЬНЫЕ СВОЙСТВА: " + lock.name()));
+        System.out.println(ConsoleFormatter.divider(DIVIDER));
+
         if (lock instanceof RemoteControlLock remoteLock) {
-            this.changeRemoteControlLock(remoteLock);
-            return;
+            return this.changeRemoteControlLock(remoteLock);
         }
 
         if (lock instanceof BarrierLock barrierLock) {
-            this.changeBarrierLock(barrierLock);
-            return;
+            return this.changeBarrierLock(barrierLock);
         }
 
         if (lock instanceof SafeLock safeLock) {
-            this.changeSafeLock(safeLock);
-            return;
+            return this.changeSafeLock(safeLock);
         }
 
         throw new IllegalStateException("Для этого типа замка нет специальных свойств.");
     }
 
-    private void changeRemoteControlLock(RemoteControlLock lock) {
+    private boolean changeRemoteControlLock(RemoteControlLock lock) {
         System.out.println(ConsoleFormatter.menuItem(1, "Включить удалённое управление"));
         System.out.println(ConsoleFormatter.menuItem(2, "Выключить удалённое управление"));
         System.out.println(ConsoleFormatter.menuItem(3, "Включить автоблокировку"));
         System.out.println(ConsoleFormatter.menuItem(4, "Выключить автоблокировку"));
-        System.out.println(ConsoleFormatter.menuItem(0, "Отмена"));
+        System.out.println(ConsoleFormatter.menuItem(0, "Назад"));
 
         int action = this.input.readInt("Выберите изменение: ", 0, 4);
 
@@ -206,15 +339,18 @@ public final class ConsoleMenu {
             case 3 -> lock.enableAutoLock();
             case 4 -> lock.disableAutoLock();
             case 0 -> {
+                return false;
             }
             default -> throw new IllegalStateException("Неизвестное действие: " + action);
         }
+
+        return true;
     }
 
-    private void changeBarrierLock(BarrierLock lock) {
+    private boolean changeBarrierLock(BarrierLock lock) {
         System.out.println(ConsoleFormatter.menuItem(1, "Включить автоматический режим"));
         System.out.println(ConsoleFormatter.menuItem(2, "Выключить автоматический режим"));
-        System.out.println(ConsoleFormatter.menuItem(0, "Отмена"));
+        System.out.println(ConsoleFormatter.menuItem(0, "Назад"));
 
         int action = this.input.readInt("Выберите изменение: ", 0, 2);
 
@@ -222,16 +358,19 @@ public final class ConsoleMenu {
             case 1 -> lock.enableAutomaticMode();
             case 2 -> lock.disableAutomaticMode();
             case 0 -> {
+                return false;
             }
             default -> throw new IllegalStateException("Неизвестное действие: " + action);
         }
+
+        return true;
     }
 
-    private void changeSafeLock(SafeLock lock) {
+    private boolean changeSafeLock(SafeLock lock) {
         System.out.println(ConsoleFormatter.menuItem(1, "Изменить код доступа"));
         System.out.println(ConsoleFormatter.menuItem(2, "Включить сигнализацию"));
         System.out.println(ConsoleFormatter.menuItem(3, "Выключить сигнализацию"));
-        System.out.println(ConsoleFormatter.menuItem(0, "Отмена"));
+        System.out.println(ConsoleFormatter.menuItem(0, "Назад"));
 
         int action = this.input.readInt("Выберите изменение: ", 0, 3);
 
@@ -242,128 +381,24 @@ public final class ConsoleMenu {
             case 2 -> lock.enableAlarm();
             case 3 -> lock.disableAlarm();
             case 0 -> {
+                return false;
             }
             default -> throw new IllegalStateException("Неизвестное действие: " + action);
         }
-    }
 
-    private void useLock() {
-        int index = this.readLockIndex("Номер замка (0 — отмена): ");
-
-        if (index == -1) {
-            return;
-        }
-
-        Lock lock = this.catalog.getById(index);
-
-        try {
-            System.out.println(ConsoleFormatter.menuItem(1, "Проверить состояние замка"));
-            System.out.println(ConsoleFormatter.menuItem(2, "Выполнить функциональное действие"));
-            System.out.println(ConsoleFormatter.menuItem(0, "Отмена"));
-
-            int action = this.input.readInt("Выберите действие: ", 0, 2);
-
-            if (action == 0) {
-                return;
-            }
-
-            if (action == 1) {
-                System.out.println(ConsoleFormatter.value(lock.checkState()));
-                return;
-            }
-
-            if (lock instanceof RemoteControlLock remoteLock) {
-                this.useRemoteControlLock(remoteLock);
-            } else if (lock instanceof BarrierLock barrierLock) {
-                this.useBarrierLock(barrierLock);
-            } else if (lock instanceof SafeLock safeLock) {
-                this.useSafeLock(safeLock);
-            } else {
-                this.useBaseLock(lock);
-            }
-        } finally {
-            this.catalog.replace(index, lock);
-        }
-    }
-
-    private void useBaseLock(Lock lock) {
-        System.out.println(ConsoleFormatter.menuItem(1, "Запереть"));
-        System.out.println(ConsoleFormatter.menuItem(2, "Разблокировать"));
-        System.out.println(ConsoleFormatter.menuItem(0, "Отмена"));
-
-        int action = this.input.readInt("Выберите действие: ", 0, 2);
-
-        switch (action) {
-            case 1 -> lock.lock();
-            case 2 -> lock.unlock();
-            case 0 -> {
-            }
-            default -> throw new IllegalStateException("Неизвестное действие: " + action);
-        }
-    }
-
-    private void useRemoteControlLock(RemoteControlLock lock) {
-        System.out.println(ConsoleFormatter.menuItem(1, "Удалённо запереть"));
-        System.out.println(ConsoleFormatter.menuItem(2, "Удалённо разблокировать"));
-        System.out.println(ConsoleFormatter.menuItem(0, "Отмена"));
-
-        int action = this.input.readInt("Выберите действие: ", 0, 2);
-
-        switch (action) {
-            case 1 -> lock.remoteLock();
-            case 2 -> lock.remoteUnlock();
-            case 0 -> {
-            }
-            default -> throw new IllegalStateException("Неизвестное действие: " + action);
-        }
-    }
-
-    private void useBarrierLock(BarrierLock lock) {
-        System.out.println(ConsoleFormatter.menuItem(1, "Поднять шлагбаум"));
-        System.out.println(ConsoleFormatter.menuItem(2, "Опустить шлагбаум"));
-        System.out.println(ConsoleFormatter.menuItem(3, "Обработать появление автомобиля"));
-        System.out.println(ConsoleFormatter.menuItem(0, "Отмена"));
-
-        int action = this.input.readInt("Выберите действие: ", 0, 3);
-
-        switch (action) {
-            case 1 -> lock.raiseBarrier();
-            case 2 -> lock.lowerBarrier();
-            case 3 -> lock.processVehicle();
-            case 0 -> {
-            }
-            default -> throw new IllegalStateException("Неизвестное действие: " + action);
-        }
-    }
-
-    private void useSafeLock(SafeLock lock) {
-        System.out.println(ConsoleFormatter.menuItem(1, "Запереть сейф"));
-        System.out.println(ConsoleFormatter.menuItem(2, "Разблокировать сейф по коду"));
-        System.out.println(ConsoleFormatter.menuItem(3, "Сбросить блокировку по коду"));
-        System.out.println(ConsoleFormatter.menuItem(0, "Отмена"));
-
-        int action = this.input.readInt("Выберите действие: ", 0, 3);
-
-        switch (action) {
-            case 1 -> lock.lock();
-            case 2 -> lock.unlock(this.input.readRequiredString("Код доступа: "));
-            case 3 -> lock.resetBlocking(this.input.readRequiredString("Код доступа: "));
-            case 0 -> {
-            }
-            default -> throw new IllegalStateException("Неизвестное действие: " + action);
-        }
+        return true;
     }
 
     private void addLock() {
-        System.out.println();
-        System.out.println(ConsoleFormatter.heading("ДОБАВЛЕНИЕ ЗАМКА"));
+        clearScreen();
+        System.out.println(ConsoleFormatter.heading("ДОБАВЛЕНИЕ УСТРОЙСТВА"));
+        System.out.println(ConsoleFormatter.divider(DIVIDER));
         System.out.println(ConsoleFormatter.menuItem(1, "Замок с удалённым управлением"));
         System.out.println(ConsoleFormatter.menuItem(2, "Шлагбаум"));
         System.out.println(ConsoleFormatter.menuItem(3, "Замок для сейфа"));
-        System.out.println(ConsoleFormatter.menuItem(0, "Отмена"));
+        System.out.println(ConsoleFormatter.menuItem(0, "Назад"));
 
         int type = this.input.readInt("Выберите тип: ", 0, 3);
-
         if (type == 0) {
             return;
         }
@@ -393,43 +428,124 @@ public final class ConsoleMenu {
         }
 
         this.catalog.add(lock);
-        System.out.println(ConsoleFormatter.success("Замок добавлен. ID: " + lock.id()));
+        System.out.println();
+        System.out.println(ConsoleFormatter.success(
+                "Устройство «" + lock.name() + "» добавлено. ID: " + lock.id()));
+        this.input.waitForEnter();
     }
 
     private void deleteLock() {
-        int index = this.readLockIndex("Номер удаляемого замка (0 — отмена): ");
-
-        if (index == -1) {
+        if (this.catalog.size() == 0) {
+            clearScreen();
+            System.out.println(ConsoleFormatter.warning("Каталог пуст."));
+            this.input.waitForEnter();
             return;
         }
 
-        Lock lock = this.catalog.getById(index);
+        clearScreen();
+        this.printLockList("УДАЛЕНИЕ УСТРОЙСТВА");
+
+        int number = this.input.readInt("Номер устройства (0 — назад): ", 0, this.catalog.size());
+        if (number == 0) {
+            return;
+        }
+
+        int index = number - 1;
+        Lock lock = this.catalog.get(index);
+
+        System.out.println();
+        System.out.println(ConsoleFormatter.warning(
+                "Будет удалено устройство «" + lock.name() + "» (ID: " + lock.id() + ")."));
+        int confirmation = this.input.readInt("Удалить? 1 — да, 0 — нет: ", 0, 1);
+
+        if (confirmation == 0) {
+            return;
+        }
+
         this.catalog.delete(index);
-        System.out.println(ConsoleFormatter.success(
-                "Замок «" + lock.name() + "» (ID: " + lock.id() + ") удалён."));
+        System.out.println(ConsoleFormatter.success("Устройство удалено."));
+        this.input.waitForEnter();
     }
 
-    private void calculateParameter() {
+    private void showStatistics() {
+        clearScreen();
+
         int locked = this.catalog.countByStatus(StatusLock.LOCKED);
         int unlocked = this.catalog.countByStatus(StatusLock.UNLOCKED);
 
-        System.out.println();
-        System.out.println(ConsoleFormatter.heading("РАСЧЁТ ПАРАМЕТРА"));
+        System.out.println(ConsoleFormatter.heading("СТАТИСТИКА"));
         System.out.println(ConsoleFormatter.divider(DIVIDER));
-        System.out.println("Всего замков: " + ConsoleFormatter.value(this.catalog.size()));
-        System.out.println("Заблокировано: " + ConsoleFormatter.value(locked));
-        System.out.println("Разблокировано: " + ConsoleFormatter.value(unlocked));
+        System.out.println("Всего устройств: " + ConsoleFormatter.value(this.catalog.size()));
+        System.out.println("В состоянии LOCKED: " + ConsoleFormatter.value(locked));
+        System.out.println("В состоянии UNLOCKED: " + ConsoleFormatter.value(unlocked));
+        System.out.println();
+        this.input.waitForEnter();
     }
 
-    private int readLockIndex(String prompt) {
-        if (this.catalog.size() == 0) {
-            System.out.println(ConsoleFormatter.warning("Каталог пуст."));
-            return -1;
+    private void printLockList(String title) {
+        Lock[] locks = this.catalog.getAll();
+
+        System.out.println(ConsoleFormatter.heading(title));
+        System.out.println(ConsoleFormatter.divider(DIVIDER));
+
+        for (int index = 0; index < locks.length; index++) {
+            Lock lock = locks[index];
+            System.out.printf(
+                    "%s %s [ID: %s] — %s, %s%n",
+                    ConsoleFormatter.index(index + 1),
+                    ConsoleFormatter.lockName(lock.name()),
+                    ConsoleFormatter.value(lock.id()),
+                    this.lockType(lock),
+                    ConsoleFormatter.value(this.formatStatus(lock)));
         }
 
-        this.showLocks();
-        int number = this.input.readInt(prompt, 0, this.catalog.size());
-        return number == 0 ? -1 : number - 1;
+        System.out.println(ConsoleFormatter.menuItem(0, "Назад"));
+        System.out.println(ConsoleFormatter.divider(DIVIDER));
+    }
+
+    private void printSelectedLock(Lock lock) {
+        System.out.println(ConsoleFormatter.heading("ВЫБРАННОЕ УСТРОЙСТВО"));
+        System.out.println(ConsoleFormatter.divider(DIVIDER));
+        System.out.println("Название: " + ConsoleFormatter.lockName(lock.name()));
+        System.out.println("ID: " + ConsoleFormatter.value(lock.id()));
+        System.out.println("Тип: " + ConsoleFormatter.value(this.lockType(lock)));
+        System.out.println("Состояние: " + ConsoleFormatter.value(this.formatStatus(lock)));
+        System.out.println(ConsoleFormatter.divider(DIVIDER));
+    }
+
+    private void printLockDetails(Lock lock) {
+        System.out.println(ConsoleFormatter.heading("ПОДРОБНАЯ ИНФОРМАЦИЯ: " + lock.name()));
+        System.out.println(ConsoleFormatter.divider(DIVIDER));
+        System.out.println("ID: " + ConsoleFormatter.value(lock.id()));
+        System.out.println("Тип: " + ConsoleFormatter.value(this.lockType(lock)));
+        System.out.println("Состояние: " + ConsoleFormatter.value(this.formatStatus(lock)));
+        System.out.println("Производитель: " + ConsoleFormatter.value(lock.manufacturer()));
+        System.out.println("Модель: " + ConsoleFormatter.value(lock.model()));
+        System.out.println("Материал: " + ConsoleFormatter.value(lock.material()));
+
+        String keysLabel = lock instanceof SafeLock ? "Механические ключи" : "Ключи";
+        System.out.println(keysLabel + ": " + ConsoleFormatter.value(this.formatKeys(lock.keys())));
+
+        if (lock instanceof RemoteControlLock remoteLock) {
+            System.out.println("Удалённое управление: " + this.enabled(remoteLock.remoteControlEnabled()));
+            System.out.println("Автоблокировка: " + this.enabled(remoteLock.autoLockEnabled()));
+            System.out.println("Батарея: " + ConsoleFormatter.value(remoteLock.batteryLevel()) + "%");
+            System.out.println("Сигнал: " + ConsoleFormatter.value(remoteLock.signalLevel()) + "%");
+            System.out.println("Удалённых операций: " + ConsoleFormatter.value(remoteLock.remoteOperationsCount()));
+        } else if (lock instanceof BarrierLock barrierLock) {
+            System.out.println("Автоматический режим: " + this.enabled(barrierLock.automaticModeEnabled()));
+            System.out.println("Автомобиль: " + this.detected(barrierLock.vehicleDetected()));
+            System.out.println("Препятствие: " + this.detected(barrierLock.obstacleDetected()));
+            System.out.println("Температура двигателя: " + ConsoleFormatter.value(barrierLock.motorTemperature()) + "°C");
+            System.out.println("Проездов: " + ConsoleFormatter.value(barrierLock.passageCount()));
+        } else if (lock instanceof SafeLock safeLock) {
+            System.out.println("Сигнализация: " + this.enabled(safeLock.alarmEnabled()));
+            System.out.println("Блокировка ввода кода: " + this.enabled(safeLock.blocked()));
+            System.out.println("Неудачных попыток: " + ConsoleFormatter.value(safeLock.failedAttempts()));
+            System.out.println("Уровень вибрации: " + ConsoleFormatter.value(safeLock.vibrationLevel()));
+        }
+
+        System.out.println(ConsoleFormatter.divider(DIVIDER));
     }
 
     private String[] readKeys() {
@@ -437,16 +553,15 @@ public final class ConsoleMenu {
         String[] keys = new String[count];
 
         for (int index = 0; index < count; index++) {
-            keys[index] = this.input.readRequiredString(
-                    "Ключ " + (index + 1) + ": ");
+            keys[index] = this.input.readRequiredString("Ключ " + (index + 1) + ": ");
         }
 
         return keys;
     }
 
     private StatusLock readStatus() {
-        System.out.println(ConsoleFormatter.menuItem(1, "Заблокирован"));
-        System.out.println(ConsoleFormatter.menuItem(2, "Разблокирован"));
+        System.out.println(ConsoleFormatter.menuItem(1, "LOCKED"));
+        System.out.println(ConsoleFormatter.menuItem(2, "UNLOCKED"));
 
         int value = this.input.readInt("Начальное состояние: ", 1, 2);
         return value == 1 ? StatusLock.LOCKED : StatusLock.UNLOCKED;
@@ -458,7 +573,7 @@ public final class ConsoleMenu {
 
     private String lockType(Lock lock) {
         if (lock instanceof RemoteControlLock) {
-            return "удалённый замок";
+            return "замок с удалённым управлением";
         }
         if (lock instanceof BarrierLock) {
             return "шлагбаум";
@@ -467,6 +582,18 @@ public final class ConsoleMenu {
             return "сейфовый замок";
         }
         return lock.getClass().getSimpleName();
+    }
+
+    private String formatStatus(Lock lock) {
+        if (lock instanceof BarrierLock) {
+            return lock.isLocked() ? "опущен" : "поднят";
+        }
+
+        if (lock instanceof SafeLock) {
+            return lock.isLocked() ? "заперт" : "открыт";
+        }
+
+        return lock.isLocked() ? "заперт" : "открыт";
     }
 
     private String enabled(boolean value) {
@@ -478,9 +605,13 @@ public final class ConsoleMenu {
     }
 
     private void printGoodbye() {
-        System.out.println();
         System.out.println(ConsoleFormatter.banner("╔" + "═".repeat(88) + "╗"));
         System.out.println(ConsoleFormatter.banner("║                              Работа программы завершена.                              ║"));
         System.out.println(ConsoleFormatter.banner("╚" + "═".repeat(88) + "╝"));
+    }
+
+    private static void clearScreen() {
+        System.out.print(CLEAR_SCREEN);
+        System.out.flush();
     }
 }

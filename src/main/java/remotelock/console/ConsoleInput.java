@@ -17,7 +17,6 @@ final class ConsoleInput {
                     return number;
                 }
             } catch (NumberFormatException ignored) {
-                // Сообщение об ошибке выводится ниже для всех некорректных значений.
             }
 
             System.out.println(ConsoleFormatter.error(
@@ -36,5 +35,10 @@ final class ConsoleInput {
 
             System.out.println(ConsoleFormatter.error("Значение не может быть пустым."));
         }
+    }
+
+    void waitForEnter() {
+        System.out.print(ConsoleFormatter.prompt("Нажмите Enter, чтобы продолжить..."));
+        this.scanner.nextLine();
     }
 }
