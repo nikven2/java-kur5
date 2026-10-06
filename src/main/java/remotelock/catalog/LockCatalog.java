@@ -3,19 +3,16 @@ package remotelock.catalog;
 import remotelock.lock.Lock;
 import remotelock.lock.StatusLock;
 
-/**
- * LockCatalog
- */
 public interface LockCatalog {
     LockCatalog add(Lock lock);
 
-    LockCatalog delete(int id);
+    LockCatalog delete(int index);
 
-    LockCatalog replace(int id, Lock lock);
+    LockCatalog replace(int index, Lock lock);
 
     Lock[] getAll();
 
-    Lock getById(int id);
+    Lock get(int index);
 
     int size();
 

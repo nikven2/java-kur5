@@ -6,9 +6,6 @@ import java.util.Objects;
 import remotelock.lock.Lock;
 import remotelock.lock.StatusLock;
 
-/**
- * ArrayLockCatalog
- */
 public class ArrayLockCatalog implements LockCatalog {
     private int size = 0;
     private Lock[] locks = new Lock[this.calculateNewLength(0)];
@@ -22,22 +19,17 @@ public class ArrayLockCatalog implements LockCatalog {
         }
 
         this.locks[this.size] = lock.clone();
-
         this.size++;
+
         return this;
     }
 
     @Override
-    public LockCatalog delete(int id) {
-        this.checkId(id);
-        if (id == size - 1) {
-            this.locks[id] = null;
-            this.size--;
-            return this;
-        }
+    public LockCatalog delete(int index) {
+        this.checkIndex(index);
 
-        for (int index = id; index < this.size - 1; index++) {
-            this.locks[index] = this.locks[index + 1];
+        for (int current = index; current < this.size - 1; current++) {
+            this.locks[current] = this.locks[current + 1];
         }
 
         this.locks[this.size - 1] = null;
@@ -47,18 +39,18 @@ public class ArrayLockCatalog implements LockCatalog {
     }
 
     @Override
-    public LockCatalog replace(int id, Lock lock) {
-        this.checkId(id);
+    public LockCatalog replace(int index, Lock lock) {
+        this.checkIndex(index);
         Objects.requireNonNull(lock, "lock не может быть null");
-        this.locks[id] = lock.clone();
+        this.locks[index] = lock.clone();
 
         return this;
     }
 
     @Override
-    public Lock getById(int id) {
-        this.checkId(id);
-        return this.locks[id].clone();
+    public Lock get(int index) {
+        this.checkIndex(index);
+        return this.locks[index].clone();
     }
 
     @Override
@@ -84,23 +76,22 @@ public class ArrayLockCatalog implements LockCatalog {
                 .count();
     }
 
-    private void checkId(int id) {
-        if (id < 0 || id >= this.size) {
+    private void checkIndex(int index) {
+        if (index < 0 || index >= this.size) {
             throw new IndexOutOfBoundsException(
-                    "Нет замка с индексом " + id + ". Количество замков: " + this.size);
+                    "Нет замка с индексом " + index + ". Количество замков: " + this.size);
         }
-
     }
 
     private Lock[] copy(boolean resize) {
-        Lock[] copy = Arrays.stream(this.locks).map(lock -> lock == null ? null : lock.clone())
+        Lock[] copy = Arrays.stream(this.locks)
+                .map(lock -> lock == null ? null : lock.clone())
                 .toArray(Lock[]::new);
-        return Arrays.copyOf(copy, resize ? this.calculateNewLength(size) : size);
 
+        return Arrays.copyOf(copy, resize ? this.calculateNewLength(this.size) : this.size);
     }
 
     private int calculateNewLength(int currentLength) {
         return currentLength == 0 ? 1 : currentLength * 2;
     }
-
 }
