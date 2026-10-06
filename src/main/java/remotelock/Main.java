@@ -3,24 +3,45 @@ package remotelock;
 import remotelock.catalog.ArrayLockCatalog;
 import remotelock.catalog.LockCatalog;
 import remotelock.console.ConsoleMenu;
-import remotelock.lock.RemoteControlLock;
-import remotelock.lock.StatusLock;
+import remotelock.lock.type.BarrierLock;
+import remotelock.lock.type.RemoteControlLock;
+import remotelock.lock.type.SafeLock;
 
-public class Main {
+public final class Main {
+    private Main() {
+    }
+
     public static void main(String[] args) {
-        RemoteControlLock defaultLock = new RemoteControlLock();
         RemoteControlLock entranceLock = new RemoteControlLock(
                 "Входная дверь",
-                StatusLock.LOCKED);
-        RemoteControlLock garageLock = new RemoteControlLock.Builder()
-                .lockName("Гараж")
-                .status(StatusLock.UNLOCKED)
-                .build();
+                "Aqara",
+                "Smart Lock U100",
+                "Сталь",
+                "RFID-A1",
+                "RFID-A2")
+                .enableRemoteControl();
+
+        BarrierLock parkingBarrier = new BarrierLock(
+                "Парковочный шлагбаум",
+                "DoorHan",
+                "Barrier Pro",
+                "Алюминий",
+                "SERVICE-KEY")
+                .enableAutomaticMode();
+
+        SafeLock safeLock = new SafeLock(
+                "Сейф",
+                "Valberg",
+                "ASM-30",
+                "Сталь",
+                "1234",
+                "SAFE-KEY");
+        safeLock.lock();
 
         LockCatalog catalog = new ArrayLockCatalog()
-                .add(defaultLock)
                 .add(entranceLock)
-                .add(garageLock);
+                .add(parkingBarrier)
+                .add(safeLock);
 
         new ConsoleMenu(catalog).run();
     }
