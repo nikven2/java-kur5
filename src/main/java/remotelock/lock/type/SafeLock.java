@@ -55,6 +55,12 @@ public final class SafeLock extends Lock {
     }
 
     @Override
+    public SafeLock lock() {
+        lockInternal();
+        return this;
+    }
+
+    @Override
     public SafeLock unlock() {
         throw new IllegalStateException("Для разблокировки сейфа требуется код доступа");
     }
@@ -70,15 +76,12 @@ public final class SafeLock extends Lock {
         }
 
         this.failedAttempts = 0;
-
-        super.unlock();
+        unlockInternal();
 
         return this;
     }
 
-    public SafeLock changeAccessCode(
-            String oldAccessCode,
-            String newAccessCode) {
+    public SafeLock changeAccessCode(String oldAccessCode, String newAccessCode) {
         if (!this.accessCode.equals(oldAccessCode)) {
             throw new IllegalArgumentException(
                     "Неверный текущий код сейфа");

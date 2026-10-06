@@ -71,10 +71,22 @@ public final class RemoteControlLock extends Lock {
         return this;
     }
 
+    @Override
+    public RemoteControlLock lock() {
+        lockInternal();
+        return this;
+    }
+
+    @Override
+    public RemoteControlLock unlock() {
+        unlockInternal();
+        return this;
+    }
+
     public RemoteControlLock remoteLock() {
         prepareRemoteOperation();
 
-        super.lock();
+        lockInternal();
         this.remoteOperationsCount++;
 
         return this;
@@ -83,7 +95,7 @@ public final class RemoteControlLock extends Lock {
     public RemoteControlLock remoteUnlock() {
         prepareRemoteOperation();
 
-        super.unlock();
+        unlockInternal();
         this.remoteOperationsCount++;
 
         return this;
@@ -128,7 +140,6 @@ public final class RemoteControlLock extends Lock {
 
         randomizeBatteryLevel();
         randomizeSignalLevel();
-
         requireRemoteOperationAvailable();
     }
 

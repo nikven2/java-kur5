@@ -101,15 +101,9 @@ public abstract class Lock {
         return this;
     }
 
-    public Lock lock() {
-        this.status = StatusLock.LOCKED;
-        return this;
-    }
+    public abstract Lock lock();
 
-    public Lock unlock() {
-        this.status = StatusLock.UNLOCKED;
-        return this;
-    }
+    public abstract Lock unlock();
 
     public final Lock replaceKey(String newKey) {
         String validatedKey = requireText(newKey, "Ключ");
@@ -169,6 +163,14 @@ public abstract class Lock {
                 + ", модель=" + this.model
                 + ", материал=" + this.material
                 + ", ключей=" + this.keys.length;
+    }
+
+    protected final void lockInternal() {
+        this.status = StatusLock.LOCKED;
+    }
+
+    protected final void unlockInternal() {
+        this.status = StatusLock.UNLOCKED;
     }
 
     public abstract Lock clone();

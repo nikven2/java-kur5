@@ -58,6 +58,18 @@ public final class BarrierLock extends Lock {
         return this;
     }
 
+    @Override
+    public BarrierLock lock() {
+        lockInternal();
+        return this;
+    }
+
+    @Override
+    public BarrierLock unlock() {
+        unlockInternal();
+        return this;
+    }
+
     public BarrierLock raiseBarrier() {
         prepareOperation();
 
@@ -66,7 +78,7 @@ public final class BarrierLock extends Lock {
                     "Шлагбаум невозможно поднять: обнаружено препятствие");
         }
 
-        super.unlock();
+        unlockInternal();
         return this;
     }
 
@@ -78,7 +90,7 @@ public final class BarrierLock extends Lock {
                     "Шлагбаум невозможно опустить: обнаружено препятствие");
         }
 
-        super.lock();
+        lockInternal();
         return this;
     }
 
