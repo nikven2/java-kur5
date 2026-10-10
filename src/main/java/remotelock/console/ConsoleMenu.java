@@ -1,21 +1,29 @@
 package remotelock.console;
 
 import remotelock.catalog.LockCatalog;
+import remotelock.lock.key.Key;
 import remotelock.lock.Lock;
+import remotelock.lock.LockFactory;
+import remotelock.lock.key.KeyUtils;
 import remotelock.lock.StatusLock;
-import remotelock.lock.type.BarrierLock;
-import remotelock.lock.type.RemoteControlLock;
-import remotelock.lock.type.SafeLock;
+import remotelock.lock.type.barrier.BarrierLock;
+import remotelock.lock.type.remotecontrol.RemoteControlLock;
+import remotelock.lock.type.safe.SafeLock;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public final class ConsoleMenu {
     private static final String DIVIDER = "─".repeat(90);
     private static final String CLEAR_SCREEN = "\033[H\033[2J";
 
     private final LockCatalog catalog;
+    private final LockFactory lockFactory;
     private final ConsoleInput input;
 
-    public ConsoleMenu(LockCatalog catalog) {
+    public ConsoleMenu(LockCatalog catalog, LockFactory lockFactory) {
         this.catalog = catalog;
+        this.lockFactory = lockFactory;
         this.input = new ConsoleInput();
     }
 
@@ -172,11 +180,11 @@ public final class ConsoleMenu {
 
         return switch (action) {
             case 1 -> {
-                lock.lock();
+                lock.lock(this.readKey());
                 yield "Устройство заперто.";
             }
             case 2 -> {
-                lock.unlock();
+                lock.unlock(this.readKey());
                 yield "Устройство разблокировано.";
             }
             case 0 -> null;
@@ -195,11 +203,11 @@ public final class ConsoleMenu {
 
         return switch (action) {
             case 1 -> {
-                lock.lock();
+                lock.lock(this.readKey());
                 yield "Замок заперт.";
             }
             case 2 -> {
-                lock.unlock();
+                lock.unlock(this.readKey());
                 yield "Замок разблокирован.";
             }
             case 3 -> {
@@ -225,11 +233,11 @@ public final class ConsoleMenu {
 
         return switch (action) {
             case 1 -> {
-                lock.raiseBarrier();
+                lock.raiseBarrier(this.readKey());
                 yield "Шлагбаум поднят.";
             }
             case 2 -> {
-                lock.lowerBarrier();
+                lock.lowerBarrier(this.readKey());
                 yield "Шлагбаум опущен.";
             }
             case 3 -> {
@@ -253,11 +261,13 @@ public final class ConsoleMenu {
 
         return switch (action) {
             case 1 -> {
-                lock.lock();
+                lock.lock(this.readKey());
                 yield "Сейф заперт.";
             }
             case 2 -> {
-                lock.unlock(this.input.readRequiredString("Код доступа: "));
+                lock.unlock(
+                        this.readKey(),
+                        this.input.readRequiredString("Код доступа: "));
                 yield "Сейф разблокирован.";
             }
             case 3 -> {
@@ -276,23 +286,19 @@ public final class ConsoleMenu {
         System.out.println(ConsoleFormatter.menuItem(2, "Изменить производителя"));
         System.out.println(ConsoleFormatter.menuItem(3, "Изменить модель"));
         System.out.println(ConsoleFormatter.menuItem(4, "Изменить материал"));
-        System.out.println(ConsoleFormatter.menuItem(5, "Заменить основной ключ"));
-        System.out.println(ConsoleFormatter.menuItem(6, "Добавить ключ"));
-        System.out.println(ConsoleFormatter.menuItem(7, "Удалить ключ"));
-        System.out.println(ConsoleFormatter.menuItem(8, "Специальные свойства"));
+        System.out.println(ConsoleFormatter.menuItem(5, "Изменить ключ"));
+        System.out.println(ConsoleFormatter.menuItem(6, "Специальные свойства"));
         System.out.println(ConsoleFormatter.menuItem(0, "Назад"));
 
-        int action = this.input.readInt("Выберите изменение: ", 0, 8);
+        int action = this.input.readInt("Выберите изменение: ", 0, 6);
 
         switch (action) {
             case 1 -> lock.rename(this.input.readRequiredString("Новое название: "));
             case 2 -> lock.changeManufacturer(this.input.readRequiredString("Новый производитель: "));
             case 3 -> lock.changeModel(this.input.readRequiredString("Новая модель: "));
             case 4 -> lock.changeMaterial(this.input.readRequiredString("Новый материал: "));
-            case 5 -> lock.replaceKey(this.input.readRequiredString("Новый основной ключ: "));
-            case 6 -> lock.addKey(this.input.readRequiredString("Добавляемый ключ: "));
-            case 7 -> lock.removeKey(this.input.readRequiredString("Удаляемый ключ: "));
-            case 8 -> {
+            case 5 -> lock.changeKey(this.readKey());
+            case 6 -> {
                 return this.changeSpecificProperties(lock);
             }
             case 0 -> {
@@ -407,25 +413,34 @@ public final class ConsoleMenu {
         String manufacturer = this.input.readRequiredString("Производитель: ");
         String model = this.input.readRequiredString("Модель: ");
         String material = this.input.readRequiredString("Материал: ");
-        String[] keys = this.readKeys();
+        StatusLock status = this.readStatus();
 
         Lock lock = switch (type) {
-            case 1 -> new RemoteControlLock(name, manufacturer, model, material, keys);
-            case 2 -> new BarrierLock(name, manufacturer, model, material, keys);
-            case 3 -> new SafeLock(
-                    name,
-                    manufacturer,
-                    model,
-                    material,
-                    this.input.readRequiredString("Код доступа: "),
-                    keys);
+            case 1 -> this.lockFactory
+                    .remoteControl(name)
+                    .manufacturer(manufacturer)
+                    .model(model)
+                    .material(material)
+                    .status(status)
+                    .build();
+            case 2 -> this.lockFactory
+                    .barrier(name)
+                    .manufacturer(manufacturer)
+                    .model(model)
+                    .material(material)
+                    .status(status)
+                    .build();
+            case 3 -> this.lockFactory
+                    .safe(
+                            name,
+                            this.input.readRequiredString("Код доступа: "))
+                    .manufacturer(manufacturer)
+                    .model(model)
+                    .material(material)
+                    .status(status)
+                    .build();
             default -> throw new IllegalStateException("Неизвестный тип замка: " + type);
         };
-
-        StatusLock status = this.readStatus();
-        if (status == StatusLock.LOCKED) {
-            lock.lock();
-        }
 
         this.catalog.add(lock);
         System.out.println();
@@ -523,8 +538,7 @@ public final class ConsoleMenu {
         System.out.println("Модель: " + ConsoleFormatter.value(lock.model()));
         System.out.println("Материал: " + ConsoleFormatter.value(lock.material()));
 
-        String keysLabel = lock instanceof SafeLock ? "Механические ключи" : "Ключи";
-        System.out.println(keysLabel + ": " + ConsoleFormatter.value(this.formatKeys(lock.keys())));
+        System.out.println("Ключ: " + ConsoleFormatter.value(lock.key().id() + " — " + lock.key().name()));
 
         if (lock instanceof RemoteControlLock remoteLock) {
             System.out.println("Удалённое управление: " + this.enabled(remoteLock.remoteControlEnabled()));
@@ -548,12 +562,37 @@ public final class ConsoleMenu {
         System.out.println(ConsoleFormatter.divider(DIVIDER));
     }
 
-    private String[] readKeys() {
-        int count = this.input.readInt("Количество ключей: ", 0, 10);
-        String[] keys = new String[count];
+    private Key readKey() {
+        List<Key> keys = this.availableKeys();
 
-        for (int index = 0; index < count; index++) {
-            keys[index] = this.input.readRequiredString("Ключ " + (index + 1) + ": ");
+        if (keys.isEmpty()) {
+            throw new IllegalStateException("Нет доступных ключей");
+        }
+
+        System.out.println("Доступные ключи:");
+        for (int index = 0; index < keys.size(); index++) {
+            Key key = keys.get(index);
+            System.out.println(ConsoleFormatter.menuItem(
+                    index + 1,
+                    key.name() + " [" + key.id() + "]"));
+        }
+
+        int number = this.input.readInt("Выберите ключ: ", 1, keys.size());
+        return keys.get(number - 1);
+    }
+
+    private List<Key> availableKeys() {
+        List<Key> keys = new ArrayList<>();
+
+        for (Lock lock : this.catalog.getAll()) {
+            Key key = lock.key();
+
+            boolean alreadyAdded = keys.stream()
+                    .anyMatch(existing -> KeyUtils.matches(existing, key));
+
+            if (!alreadyAdded) {
+                keys.add(key);
+            }
         }
 
         return keys;
@@ -565,10 +604,6 @@ public final class ConsoleMenu {
 
         int value = this.input.readInt("Начальное состояние: ", 1, 2);
         return value == 1 ? StatusLock.LOCKED : StatusLock.UNLOCKED;
-    }
-
-    private String formatKeys(String[] keys) {
-        return keys.length == 0 ? "нет" : String.join(", ", keys);
     }
 
     private String lockType(Lock lock) {

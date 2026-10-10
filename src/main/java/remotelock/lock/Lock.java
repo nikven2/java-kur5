@@ -1,6 +1,7 @@
 package remotelock.lock;
 
-import java.util.Arrays;
+import remotelock.lock.key.Key;
+import remotelock.lock.key.KeyUtils;
 
 public abstract class Lock {
     private static final String DEFAULT_PROPERTY_VALUE = "Не указано";
@@ -14,14 +15,15 @@ public abstract class Lock {
     private String manufacturer;
     private String model;
     private String material;
-    private String[] keys;
+    private Key key;
 
-    protected Lock(String name) {
+    protected Lock(String name, Key key) {
         this(
                 name,
                 DEFAULT_PROPERTY_VALUE,
                 DEFAULT_PROPERTY_VALUE,
-                DEFAULT_PROPERTY_VALUE);
+                DEFAULT_PROPERTY_VALUE,
+                key);
     }
 
     protected Lock(
@@ -29,14 +31,14 @@ public abstract class Lock {
             String manufacturer,
             String model,
             String material,
-            String... keys) {
+            Key key) {
         this.id = getNewId();
         this.lockName = requireText(name, "Имя замка");
         this.status = StatusLock.UNLOCKED;
         this.manufacturer = requireText(manufacturer, "Производитель");
         this.model = requireText(model, "Модель");
         this.material = requireText(material, "Материал");
-        this.keys = copyAndValidateKeys(keys);
+        this.key = requireKey(key);
     }
 
     protected Lock(Lock lock) {
@@ -46,7 +48,7 @@ public abstract class Lock {
         this.manufacturer = lock.manufacturer;
         this.model = lock.model;
         this.material = lock.material;
-        this.keys = lock.keys.clone();
+        this.key = lock.key;
     }
 
     public final int id() {
@@ -69,8 +71,8 @@ public abstract class Lock {
         return this.material;
     }
 
-    public final String[] keys() {
-        return this.keys.clone();
+    public final Key key() {
+        return this.key;
     }
 
     public final StatusLock status() {
@@ -101,58 +103,25 @@ public abstract class Lock {
         return this;
     }
 
-    public abstract Lock lock();
-
-    public abstract Lock unlock();
-
-    public final Lock replaceKey(String newKey) {
-        String validatedKey = requireText(newKey, "Ключ");
-
-        if (this.keys.length == 0) {
-            this.keys = new String[] { validatedKey };
-        } else {
-            this.keys[0] = validatedKey;
-        }
-
+    public final Lock changeKey(Key key) {
+        this.key = requireKey(key);
         return this;
     }
 
-    public final Lock addKey(String key) {
-        String validatedKey = requireText(key, "Ключ");
-
-        if (this.hasKey(validatedKey)) {
-            throw new IllegalArgumentException("Такой ключ уже существует");
-        }
-
-        this.keys = Arrays.copyOf(this.keys, this.keys.length + 1);
-        this.keys[this.keys.length - 1] = validatedKey;
-
+    public Lock lock(Key key) {
+        requireValidKey(key);
+        lockInternal();
         return this;
     }
 
-    public final Lock removeKey(String key) {
-        String validatedKey = requireText(key, "Ключ");
-        int index = indexOfKey(validatedKey);
-
-        if (index == -1) {
-            throw new IllegalArgumentException("Ключ не найден");
-        }
-
-        String[] updatedKeys = new String[this.keys.length - 1];
-        System.arraycopy(this.keys, 0, updatedKeys, 0, index);
-        System.arraycopy(
-                this.keys,
-                index + 1,
-                updatedKeys,
-                index,
-                this.keys.length - index - 1);
-
-        this.keys = updatedKeys;
+    public Lock unlock(Key key) {
+        requireValidKey(key);
+        unlockInternal();
         return this;
     }
 
-    public final boolean hasKey(String key) {
-        return indexOfKey(requireText(key, "Ключ")) != -1;
+    public final boolean acceptsKey(Key key) {
+        return KeyUtils.matches(this.key, key);
     }
 
     public final String checkState() {
@@ -162,7 +131,13 @@ public abstract class Lock {
                 + ", производитель=" + this.manufacturer
                 + ", модель=" + this.model
                 + ", материал=" + this.material
-                + ", ключей=" + this.keys.length;
+                + ", ключ=" + this.key.name();
+    }
+
+    protected final void requireValidKey(Key key) {
+        if (!acceptsKey(requireKey(key))) {
+            throw new IllegalArgumentException("Этот ключ не подходит к устройству");
+        }
     }
 
     protected final void lockInternal() {
@@ -179,17 +154,11 @@ public abstract class Lock {
         return countInitLock++;
     }
 
-    private static String[] copyAndValidateKeys(String[] keys) {
-        if (keys == null) {
-            throw new IllegalArgumentException("Список ключей не может быть null");
+    private static Key requireKey(Key key) {
+        if (key == null) {
+            throw new IllegalArgumentException("Ключ не может быть null");
         }
-
-        String[] copy = keys.clone();
-        for (int index = 0; index < copy.length; index++) {
-            copy[index] = requireText(copy[index], "Ключ");
-        }
-
-        return copy;
+        return key;
     }
 
     private static String requireText(String value, String fieldName) {
@@ -198,15 +167,5 @@ public abstract class Lock {
         }
 
         return value.trim();
-    }
-
-    private int indexOfKey(String key) {
-        for (int index = 0; index < this.keys.length; index++) {
-            if (this.keys[index].equals(key)) {
-                return index;
-            }
-        }
-
-        return -1;
     }
 }

@@ -1,7 +1,9 @@
-package remotelock.lock.type;
+package remotelock.lock.type.barrier;
 
-import remotelock.lock.Lock;
 import java.util.concurrent.ThreadLocalRandom;
+
+import remotelock.lock.key.Key;
+import remotelock.lock.Lock;
 
 public final class BarrierLock extends Lock {
     private static final int MIN_MOTOR_TEMPERATURE = 20;
@@ -13,8 +15,8 @@ public final class BarrierLock extends Lock {
     private int motorTemperature;
     private int passageCount;
 
-    public BarrierLock(String lockName) {
-        super(lockName);
+    BarrierLock(String lockName, Key key) {
+        super(lockName, key);
 
         this.automaticModeEnabled = false;
         this.vehicleDetected = false;
@@ -23,13 +25,13 @@ public final class BarrierLock extends Lock {
         this.passageCount = 0;
     }
 
-    public BarrierLock(
+    BarrierLock(
             String lockName,
             String manufacturer,
             String model,
             String material,
-            String... keys) {
-        super(lockName, manufacturer, model, material, keys);
+            Key key) {
+        super(lockName, manufacturer, model, material, key);
 
         this.automaticModeEnabled = false;
         this.vehicleDetected = false;
@@ -58,39 +60,17 @@ public final class BarrierLock extends Lock {
         return this;
     }
 
-    @Override
-    public BarrierLock lock() {
-        lockInternal();
-        return this;
-    }
-
-    @Override
-    public BarrierLock unlock() {
-        unlockInternal();
-        return this;
-    }
-
-    public BarrierLock raiseBarrier() {
+    public BarrierLock raiseBarrier(Key key) {
+        requireValidKey(key);
         prepareOperation();
-
-        if (this.obstacleDetected) {
-            throw new IllegalStateException(
-                    "Шлагбаум невозможно поднять: обнаружено препятствие");
-        }
-
-        unlockInternal();
+        raiseBarrierInternal();
         return this;
     }
 
-    public BarrierLock lowerBarrier() {
+    public BarrierLock lowerBarrier(Key key) {
+        requireValidKey(key);
         prepareOperation();
-
-        if (this.obstacleDetected) {
-            throw new IllegalStateException(
-                    "Шлагбаум невозможно опустить: обнаружено препятствие");
-        }
-
-        lockInternal();
+        lowerBarrierInternal();
         return this;
     }
 
@@ -106,8 +86,8 @@ public final class BarrierLock extends Lock {
             return this;
         }
 
-        raiseBarrier();
-
+        prepareOperation();
+        raiseBarrierInternal();
         this.passageCount++;
 
         return this;
@@ -136,6 +116,22 @@ public final class BarrierLock extends Lock {
     @Override
     public BarrierLock clone() {
         return new BarrierLock(this);
+    }
+
+    private void raiseBarrierInternal() {
+        if (this.obstacleDetected) {
+            throw new IllegalStateException(
+                    "Шлагбаум невозможно поднять: обнаружено препятствие");
+        }
+        unlockInternal();
+    }
+
+    private void lowerBarrierInternal() {
+        if (this.obstacleDetected) {
+            throw new IllegalStateException(
+                    "Шлагбаум невозможно опустить: обнаружено препятствие");
+        }
+        lockInternal();
     }
 
     private void prepareOperation() {

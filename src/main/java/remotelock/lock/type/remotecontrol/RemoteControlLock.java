@@ -1,7 +1,9 @@
-package remotelock.lock.type;
+package remotelock.lock.type.remotecontrol;
 
-import remotelock.lock.Lock;
 import java.util.concurrent.ThreadLocalRandom;
+
+import remotelock.lock.key.Key;
+import remotelock.lock.Lock;
 
 public final class RemoteControlLock extends Lock {
     private static final int MIN_BATTERY_LEVEL = 0;
@@ -16,8 +18,8 @@ public final class RemoteControlLock extends Lock {
     private int signalLevel;
     private int remoteOperationsCount;
 
-    public RemoteControlLock(String lockName) {
-        super(lockName);
+    RemoteControlLock(String lockName, Key key) {
+        super(lockName, key);
 
         this.remoteControlEnabled = false;
         this.autoLockEnabled = false;
@@ -26,13 +28,13 @@ public final class RemoteControlLock extends Lock {
         this.remoteOperationsCount = 0;
     }
 
-    public RemoteControlLock(
+    RemoteControlLock(
             String lockName,
             String manufacturer,
             String model,
             String material,
-            String... keys) {
-        super(lockName, manufacturer, model, material, keys);
+            Key key) {
+        super(lockName, manufacturer, model, material, key);
 
         this.remoteControlEnabled = false;
         this.autoLockEnabled = false;
@@ -68,18 +70,6 @@ public final class RemoteControlLock extends Lock {
 
     public RemoteControlLock disableAutoLock() {
         this.autoLockEnabled = false;
-        return this;
-    }
-
-    @Override
-    public RemoteControlLock lock() {
-        lockInternal();
-        return this;
-    }
-
-    @Override
-    public RemoteControlLock unlock() {
-        unlockInternal();
         return this;
     }
 

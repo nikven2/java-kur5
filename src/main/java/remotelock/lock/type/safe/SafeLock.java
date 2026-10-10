@@ -1,7 +1,8 @@
-package remotelock.lock.type;
+package remotelock.lock.type.safe;
 
 import java.util.concurrent.ThreadLocalRandom;
 
+import remotelock.lock.key.Key;
 import remotelock.lock.Lock;
 
 public final class SafeLock extends Lock {
@@ -18,8 +19,8 @@ public final class SafeLock extends Lock {
     private int failedAttempts;
     private int vibrationLevel;
 
-    public SafeLock(String lockName, String accessCode) {
-        super(lockName);
+    public SafeLock(String lockName, String accessCode, Key key) {
+        super(lockName, key);
 
         this.accessCode = requireAccessCode(accessCode);
         this.alarmEnabled = true;
@@ -28,14 +29,14 @@ public final class SafeLock extends Lock {
         this.vibrationLevel = MIN_VIBRATION_LEVEL;
     }
 
-    public SafeLock(
+    SafeLock(
             String lockName,
             String manufacturer,
             String model,
             String material,
             String accessCode,
-            String... keys) {
-        super(lockName, manufacturer, model, material, keys);
+            Key key) {
+        super(lockName, manufacturer, model, material, key);
 
         this.accessCode = requireAccessCode(accessCode);
         this.alarmEnabled = true;
@@ -55,17 +56,12 @@ public final class SafeLock extends Lock {
     }
 
     @Override
-    public SafeLock lock() {
-        lockInternal();
-        return this;
-    }
-
-    @Override
-    public SafeLock unlock() {
+    public SafeLock unlock(Key key) {
         throw new IllegalStateException("Для разблокировки сейфа требуется код доступа");
     }
 
-    public SafeLock unlock(String accessCode) {
+    public SafeLock unlock(Key key, String accessCode) {
+        requireValidKey(key);
         prepareUnlockAttempt();
 
         if (!this.accessCode.equals(accessCode)) {
