@@ -1,6 +1,7 @@
 package remotelock.lock.type.remotecontrol;
 
 import java.util.Objects;
+import java.util.UUID;
 
 import remotelock.lock.key.Key;
 import remotelock.lock.key.KeyFactory;
@@ -21,7 +22,17 @@ public final class RemoteControlLockFactory {
     public RemoteControlLockBuilder builder(String name) {
         String normalizedName = requireName(name);
         Key key = this.keyFactory.create("Ключ: " + normalizedName);
+        return new RemoteControlLockBuilder(normalizedName, key);
+    }
 
+    public RemoteControlLockBuilder restoreBuilder(
+            String name,
+            String keyName,
+            UUID keyId) {
+        String normalizedName = requireName(name);
+        Key key = this.keyFactory.restore(
+                Objects.requireNonNull(keyId, "ID ключа не может быть null"),
+                keyName);
         return new RemoteControlLockBuilder(normalizedName, key);
     }
 

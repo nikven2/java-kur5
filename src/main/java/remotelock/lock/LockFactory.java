@@ -1,6 +1,7 @@
 package remotelock.lock;
 
 import java.util.Objects;
+import java.util.UUID;
 
 import remotelock.lock.key.KeyFactory;
 import remotelock.lock.type.barrier.BarrierLockBuilder;
@@ -37,5 +38,27 @@ public final class LockFactory {
 
     public SafeLockBuilder safe(String name, String accessCode) {
         return this.safeLockFactory.builder(name, accessCode);
+    }
+
+    public RemoteControlLockBuilder restoreRemoteControl(
+            String name,
+            String keyName,
+            UUID keyId) {
+        return this.remoteControlLockFactory.restoreBuilder(name, keyName, keyId);
+    }
+
+    public BarrierLockBuilder restoreBarrier(
+            String name,
+            String keyName,
+            UUID keyId) {
+        return this.barrierLockFactory.restoreBuilder(name, keyName, keyId);
+    }
+
+    public SafeLockBuilder restoreSafe(
+            String name,
+            String accessCode,
+            String keyName,
+            UUID keyId) {
+        return this.safeLockFactory.restoreBuilder(name, accessCode, keyName, keyId);
     }
 }

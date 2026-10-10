@@ -1,14 +1,19 @@
 package remotelock;
 
+import java.nio.file.Path;
+
 import remotelock.catalog.ArrayLockCatalog;
 import remotelock.catalog.LockCatalog;
 import remotelock.console.ConsoleMenu;
+import remotelock.controller.LockController;
 import remotelock.lock.LockFactory;
 import remotelock.lock.type.barrier.BarrierLock;
 import remotelock.lock.type.remotecontrol.RemoteControlLock;
 import remotelock.lock.type.safe.SafeLock;
 
 public final class Main {
+    private static final String DEFAULT_INPUT_FILE = "src/locks.txt";
+
     private Main() {
     }
 
@@ -44,6 +49,9 @@ public final class Main {
                 .add(parkingBarrier)
                 .add(safeLock);
 
-        new ConsoleMenu(catalog, lockFactory).run();
+        Path inputFile = Path.of(args.length > 0 ? args[0] : DEFAULT_INPUT_FILE);
+        LockController controller = new LockController(catalog, lockFactory, inputFile);
+
+        new ConsoleMenu(controller).run();
     }
 }

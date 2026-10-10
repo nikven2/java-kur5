@@ -1,0 +1,25 @@
+Это произвольная строка до первого объекта и она будет проигнорирована.
+
+== RemoteControlLock
+name: Запасная входная дверь,
+key.name: Запасной ключ,
+key.id: 550e8400-e29b-41d4-a716-446655440000,
+manufacturer: Aqara,
+model: U200,
+status: LOCKED,
+лишнее поле: оно не соответствует синтаксису и будет проигнорировано,
+
+== BarrierLock
+name: Второй шлагбаум,
+key.name: Ключ шлагбаума,
+key.id: 123e4567-e89b-12d3-a456-426614174000,
+material: Сталь,
+
+== SafeLock
+name: Резервный сейф,
+key.name: Ключ резервного сейфа,
+key.id: f81d4fae-7dec-11d0-a765-00a0c91e6bf6,
+code: 4321,
+manufacturer: Valberg,
+material: Сталь,
+status: UNLOCKED,
