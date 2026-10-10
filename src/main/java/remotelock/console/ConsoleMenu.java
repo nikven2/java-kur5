@@ -1,15 +1,16 @@
 package remotelock.console;
 
-import remotelock.catalog.LockCatalog;
+import remotelock.controller.LockController;
+import remotelock.file.LockFileReadResult;
 import remotelock.lock.key.Key;
 import remotelock.lock.Lock;
-import remotelock.lock.LockFactory;
 import remotelock.lock.key.KeyUtils;
 import remotelock.lock.StatusLock;
 import remotelock.lock.type.barrier.BarrierLock;
 import remotelock.lock.type.remotecontrol.RemoteControlLock;
 import remotelock.lock.type.safe.SafeLock;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,13 +18,11 @@ public final class ConsoleMenu {
     private static final String DIVIDER = "─".repeat(90);
     private static final String CLEAR_SCREEN = "\033[H\033[2J";
 
-    private final LockCatalog catalog;
-    private final LockFactory lockFactory;
+    private final LockController controller;
     private final ConsoleInput input;
 
-    public ConsoleMenu(LockCatalog catalog, LockFactory lockFactory) {
-        this.catalog = catalog;
-        this.lockFactory = lockFactory;
+    public ConsoleMenu(LockController controller) {
+        this.controller = controller;
         this.input = new ConsoleInput();
     }
 
@@ -33,7 +32,7 @@ public final class ConsoleMenu {
             printWelcome();
             printMainMenu();
 
-            int command = this.input.readInt("Выберите действие: ", 0, 4);
+            int command = this.input.readInt("Выберите действие: ", 0, 6);
 
             try {
                 switch (command) {
@@ -41,6 +40,8 @@ public final class ConsoleMenu {
                     case 2 -> this.addLock();
                     case 3 -> this.deleteLock();
                     case 4 -> this.showStatistics();
+                    case 5 -> this.readFromFile();
+                    case 6 -> this.changeInputFile();
                     case 0 -> {
                         clearScreen();
                         this.printGoodbye();
@@ -69,12 +70,15 @@ public final class ConsoleMenu {
         System.out.println(ConsoleFormatter.menuItem(2, "Добавить устройство"));
         System.out.println(ConsoleFormatter.menuItem(3, "Удалить устройство"));
         System.out.println(ConsoleFormatter.menuItem(4, "Статистика"));
+        System.out.println(ConsoleFormatter.menuItem(5, "Прочитать устройства из файла"));
+        System.out.println(ConsoleFormatter.menuItem(6, "Изменить файл чтения"));
+        System.out.println("Текущий файл: " + ConsoleFormatter.value(this.controller.inputFile().toString()));
         System.out.println(ConsoleFormatter.menuItem(0, "Выйти из программы"));
         System.out.println(ConsoleFormatter.divider(DIVIDER));
     }
 
     private void selectLock() {
-        if (this.catalog.size() == 0) {
+        if (this.controller.size() == 0) {
             clearScreen();
             System.out.println(ConsoleFormatter.warning("Каталог пуст."));
             this.input.waitForEnter();
@@ -84,7 +88,7 @@ public final class ConsoleMenu {
         clearScreen();
         this.printLockList("ВЫБОР УСТРОЙСТВА");
 
-        int number = this.input.readInt("Номер устройства (0 — назад): ", 0, this.catalog.size());
+        int number = this.input.readInt("Номер устройства (0 — назад): ", 0, this.controller.size());
         if (number == 0) {
             return;
         }
@@ -93,7 +97,7 @@ public final class ConsoleMenu {
     }
 
     private void openLock(int index) {
-        Lock lock = this.catalog.get(index);
+        Lock lock = this.controller.get(index);
 
         while (true) {
             clearScreen();
@@ -116,7 +120,7 @@ public final class ConsoleMenu {
                     case 1 -> {
                         clearScreen();
                         String message = this.useLock(lock);
-                        this.catalog.replace(index, lock);
+                        this.controller.replace(index, lock);
 
                         if (message != null) {
                             System.out.println();
@@ -127,7 +131,7 @@ public final class ConsoleMenu {
                     case 2 -> {
                         clearScreen();
                         boolean changed = this.changeLock(lock);
-                        this.catalog.replace(index, lock);
+                        this.controller.replace(index, lock);
 
                         if (changed) {
                             System.out.println();
@@ -144,7 +148,7 @@ public final class ConsoleMenu {
                     default -> throw new IllegalStateException("Неизвестная команда: " + command);
                 }
             } catch (IllegalArgumentException | IllegalStateException exception) {
-                this.catalog.replace(index, lock);
+                this.controller.replace(index, lock);
                 System.out.println();
                 System.out.println(ConsoleFormatter.error(exception.getMessage()));
                 this.input.waitForEnter();
@@ -416,21 +420,21 @@ public final class ConsoleMenu {
         StatusLock status = this.readStatus();
 
         Lock lock = switch (type) {
-            case 1 -> this.lockFactory
+            case 1 -> this.controller
                     .remoteControl(name)
                     .manufacturer(manufacturer)
                     .model(model)
                     .material(material)
                     .status(status)
                     .build();
-            case 2 -> this.lockFactory
+            case 2 -> this.controller
                     .barrier(name)
                     .manufacturer(manufacturer)
                     .model(model)
                     .material(material)
                     .status(status)
                     .build();
-            case 3 -> this.lockFactory
+            case 3 -> this.controller
                     .safe(
                             name,
                             this.input.readRequiredString("Код доступа: "))
@@ -442,7 +446,7 @@ public final class ConsoleMenu {
             default -> throw new IllegalStateException("Неизвестный тип замка: " + type);
         };
 
-        this.catalog.add(lock);
+        this.controller.add(lock);
         System.out.println();
         System.out.println(ConsoleFormatter.success(
                 "Устройство «" + lock.name() + "» добавлено. ID: " + lock.id()));
@@ -450,7 +454,7 @@ public final class ConsoleMenu {
     }
 
     private void deleteLock() {
-        if (this.catalog.size() == 0) {
+        if (this.controller.size() == 0) {
             clearScreen();
             System.out.println(ConsoleFormatter.warning("Каталог пуст."));
             this.input.waitForEnter();
@@ -460,13 +464,13 @@ public final class ConsoleMenu {
         clearScreen();
         this.printLockList("УДАЛЕНИЕ УСТРОЙСТВА");
 
-        int number = this.input.readInt("Номер устройства (0 — назад): ", 0, this.catalog.size());
+        int number = this.input.readInt("Номер устройства (0 — назад): ", 0, this.controller.size());
         if (number == 0) {
             return;
         }
 
         int index = number - 1;
-        Lock lock = this.catalog.get(index);
+        Lock lock = this.controller.get(index);
 
         System.out.println();
         System.out.println(ConsoleFormatter.warning(
@@ -477,20 +481,58 @@ public final class ConsoleMenu {
             return;
         }
 
-        this.catalog.delete(index);
+        this.controller.delete(index);
         System.out.println(ConsoleFormatter.success("Устройство удалено."));
+        this.input.waitForEnter();
+    }
+
+    private void readFromFile() {
+        clearScreen();
+        System.out.println(ConsoleFormatter.heading("ЧТЕНИЕ ИЗ ФАЙЛА"));
+        System.out.println(ConsoleFormatter.divider(DIVIDER));
+        System.out.println("Файл: " + ConsoleFormatter.value(this.controller.inputFile().toString()));
+        System.out.println();
+
+        try {
+            LockFileReadResult result = this.controller.readInputFile();
+
+            System.out.println(ConsoleFormatter.success("Чтение завершено."));
+            System.out.println("Найдено объектов: " + ConsoleFormatter.value(result.objectsFound()));
+            System.out.println("Восстановлено объектов: " + ConsoleFormatter.value(result.objectsRestored()));
+            System.out.println("Успешно прочитано свойств: " + ConsoleFormatter.value(result.propertiesRead()));
+            System.out.println("Свойств не найдено: " + ConsoleFormatter.value(result.propertiesNotFound()));
+        } catch (IOException exception) {
+            System.out.println(ConsoleFormatter.error(
+                    "Не удалось прочитать файл: " + exception.getMessage()));
+        }
+
+        this.input.waitForEnter();
+    }
+
+    private void changeInputFile() {
+        clearScreen();
+        System.out.println(ConsoleFormatter.heading("ИЗМЕНЕНИЕ ФАЙЛА ЧТЕНИЯ"));
+        System.out.println(ConsoleFormatter.divider(DIVIDER));
+        System.out.println("Текущий файл: " + ConsoleFormatter.value(this.controller.inputFile().toString()));
+        System.out.println();
+
+        String fileName = this.input.readRequiredString("Новое имя или путь к файлу: ");
+        this.controller.changeInputFile(fileName);
+
+        System.out.println(ConsoleFormatter.success(
+                "Файл чтения изменён на: " + this.controller.inputFile()));
         this.input.waitForEnter();
     }
 
     private void showStatistics() {
         clearScreen();
 
-        int locked = this.catalog.countByStatus(StatusLock.LOCKED);
-        int unlocked = this.catalog.countByStatus(StatusLock.UNLOCKED);
+        int locked = this.controller.countByStatus(StatusLock.LOCKED);
+        int unlocked = this.controller.countByStatus(StatusLock.UNLOCKED);
 
         System.out.println(ConsoleFormatter.heading("СТАТИСТИКА"));
         System.out.println(ConsoleFormatter.divider(DIVIDER));
-        System.out.println("Всего устройств: " + ConsoleFormatter.value(this.catalog.size()));
+        System.out.println("Всего устройств: " + ConsoleFormatter.value(this.controller.size()));
         System.out.println("В состоянии LOCKED: " + ConsoleFormatter.value(locked));
         System.out.println("В состоянии UNLOCKED: " + ConsoleFormatter.value(unlocked));
         System.out.println();
@@ -498,7 +540,7 @@ public final class ConsoleMenu {
     }
 
     private void printLockList(String title) {
-        Lock[] locks = this.catalog.getAll();
+        Lock[] locks = this.controller.getAll();
 
         System.out.println(ConsoleFormatter.heading(title));
         System.out.println(ConsoleFormatter.divider(DIVIDER));
@@ -584,7 +626,7 @@ public final class ConsoleMenu {
     private List<Key> availableKeys() {
         List<Key> keys = new ArrayList<>();
 
-        for (Lock lock : this.catalog.getAll()) {
+        for (Lock lock : this.controller.getAll()) {
             Key key = lock.key();
 
             boolean alreadyAdded = keys.stream()
