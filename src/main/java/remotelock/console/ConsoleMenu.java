@@ -32,7 +32,7 @@ public final class ConsoleMenu {
             printWelcome();
             printMainMenu();
 
-            int command = this.input.readInt("Выберите действие: ", 0, 6);
+            int command = this.input.readInt("Выберите действие: ", 0, 7);
 
             try {
                 switch (command) {
@@ -42,6 +42,7 @@ public final class ConsoleMenu {
                     case 4 -> this.showStatistics();
                     case 5 -> this.readFromFile();
                     case 6 -> this.changeInputFile();
+                    case 7 -> this.saveChanges();
                     case 0 -> {
                         clearScreen();
                         this.printGoodbye();
@@ -71,8 +72,10 @@ public final class ConsoleMenu {
         System.out.println(ConsoleFormatter.menuItem(3, "Удалить устройство"));
         System.out.println(ConsoleFormatter.menuItem(4, "Статистика"));
         System.out.println(ConsoleFormatter.menuItem(5, "Прочитать устройства из файла"));
-        System.out.println(ConsoleFormatter.menuItem(6, "Изменить файл чтения"));
+        System.out.println(ConsoleFormatter.menuItem(6, "Изменить файл чтения/сохранения"));
+        System.out.println(ConsoleFormatter.menuItem(7, "Сохранить изменения в файл"));
         System.out.println("Текущий файл: " + ConsoleFormatter.value(this.controller.inputFile().toString()));
+        System.out.println("CSV лог: " + ConsoleFormatter.value(this.controller.csvFile().toString()));
         System.out.println(ConsoleFormatter.menuItem(0, "Выйти из программы"));
         System.out.println(ConsoleFormatter.divider(DIVIDER));
     }
@@ -135,7 +138,7 @@ public final class ConsoleMenu {
 
                         if (changed) {
                             System.out.println();
-                            System.out.println(ConsoleFormatter.success("Изменения сохранены."));
+                            System.out.println(ConsoleFormatter.success("Изменения применены в каталоге."));
                             this.input.waitForEnter();
                         }
                     }
@@ -521,6 +524,37 @@ public final class ConsoleMenu {
 
         System.out.println(ConsoleFormatter.success(
                 "Файл чтения изменён на: " + this.controller.inputFile()));
+        this.input.waitForEnter();
+    }
+
+    private void saveChanges() {
+        clearScreen();
+        System.out.println(ConsoleFormatter.heading("СОХРАНЕНИЕ ИЗМЕНЕНИЙ"));
+        System.out.println(ConsoleFormatter.divider(DIVIDER));
+        System.out.println(
+                "Файл объектов: "
+                        + ConsoleFormatter.value(
+                                this.controller.inputFile().toString()));
+        System.out.println(
+                "CSV лог: "
+                        + ConsoleFormatter.value(
+                                this.controller.csvFile().toString()));
+        System.out.println();
+
+        try {
+            int changes = this.controller.saveChanges();
+
+            System.out.println(ConsoleFormatter.success(
+                    "Каталог сохранён в файл."));
+            System.out.println(
+                    "Изменений записано в CSV: "
+                            + ConsoleFormatter.value(changes));
+        } catch (IOException exception) {
+            System.out.println(ConsoleFormatter.error(
+                    "Не удалось сохранить изменения: "
+                            + exception.getMessage()));
+        }
+
         this.input.waitForEnter();
     }
 

@@ -1,57 +1,82 @@
 package remotelock;
 
+import java.io.IOException;
 import java.nio.file.Path;
 
 import remotelock.catalog.ArrayLockCatalog;
-import remotelock.catalog.LockCatalog;
+import remotelock.console.CommandLineOptions;
+import remotelock.console.CommandLineView;
 import remotelock.console.ConsoleMenu;
+import remotelock.controller.FileMonitoringController;
 import remotelock.controller.LockController;
 import remotelock.lock.LockFactory;
-import remotelock.lock.type.barrier.BarrierLock;
-import remotelock.lock.type.remotecontrol.RemoteControlLock;
-import remotelock.lock.type.safe.SafeLock;
 
 public final class Main {
-    private static final String DEFAULT_INPUT_FILE = "src/locks.txt";
+    private static final Path DEFAULT_INPUT_FILE = Path.of("src/locks.txt");
 
     private Main() {
     }
 
     public static void main(String[] args) {
-        LockFactory lockFactory = new LockFactory();
+        try {
+            CommandLineOptions options = CommandLineOptions.parse(
+                    args,
+                    DEFAULT_INPUT_FILE);
+            LockFactory lockFactory = new LockFactory();
 
-        RemoteControlLock entranceLock = lockFactory
-                .remoteControl("Входная дверь")
-                .manufacturer("Aqara")
-                .model("Smart Lock U100")
-                .material("Сталь")
-                .build()
-                .enableRemoteControl();
+            switch (options.mode()) {
+                case HELP -> CommandLineView.printHelp();
+                case INTERACTIVE -> runInteractive(
+                        lockFactory,
+                        options.inputFile());
+                case ONCE, WATCH, CSV, REPLACE ->
+                        runCommandLineMode(options, lockFactory);
+            }
+        } catch (IllegalArgumentException exception) {
+            System.err.println(
+                    "Ошибка аргументов: " + exception.getMessage());
+            System.err.println();
+            CommandLineView.printHelp();
+        } catch (IOException exception) {
+            System.err.println(
+                    "Ошибка работы с файлом: " + exception.getMessage());
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        }
+    }
 
-        BarrierLock parkingBarrier = lockFactory
-                .barrier("Парковочный шлагбаум")
-                .manufacturer("DoorHan")
-                .model("Barrier Pro")
-                .material("Алюминий")
-                .build()
-                .enableAutomaticMode();
-
-        SafeLock safeLock = lockFactory
-                .safe("Сейф", "1234")
-                .manufacturer("Valberg")
-                .model("ASM-30")
-                .material("Сталь")
-                .locked()
-                .build();
-
-        LockCatalog catalog = new ArrayLockCatalog()
-                .add(entranceLock)
-                .add(parkingBarrier)
-                .add(safeLock);
-
-        Path inputFile = Path.of(args.length > 0 ? args[0] : DEFAULT_INPUT_FILE);
-        LockController controller = new LockController(catalog, lockFactory, inputFile);
+    private static void runInteractive(
+            LockFactory lockFactory,
+            Path inputFile) {
+        LockController controller = new LockController(
+                new ArrayLockCatalog(),
+                lockFactory,
+                inputFile);
 
         new ConsoleMenu(controller).run();
+    }
+
+    private static void runCommandLineMode(
+            CommandLineOptions options,
+            LockFactory lockFactory)
+            throws IOException, InterruptedException {
+        CommandLineView view = new CommandLineView(
+                new FileMonitoringController(lockFactory));
+
+        switch (options.mode()) {
+            case ONCE -> view.printOnce(options.inputFile());
+            case WATCH -> view.watch(
+                    options.inputFile(),
+                    options.period());
+            case CSV -> view.exportChangesToCsv(
+                    options.inputFile(),
+                    options.outputFile(),
+                    options.period());
+            case REPLACE -> view.replaceFile(
+                    options.inputFile(),
+                    options.outputFile());
+            case HELP, INTERACTIVE -> throw new IllegalStateException(
+                    "Некорректный режим командной строки");
+        }
     }
 }
