@@ -123,7 +123,7 @@ public final class ConsoleMenu {
                     case 1 -> {
                         clearScreen();
                         String message = this.useLock(lock);
-                        this.controller.replace(index, lock);
+                        this.controller.update(index, lock);
 
                         if (message != null) {
                             System.out.println();
@@ -134,7 +134,7 @@ public final class ConsoleMenu {
                     case 2 -> {
                         clearScreen();
                         boolean changed = this.changeLock(lock);
-                        this.controller.replace(index, lock);
+                        this.controller.update(index, lock);
 
                         if (changed) {
                             System.out.println();
@@ -154,6 +154,12 @@ public final class ConsoleMenu {
                 this.controller.replace(index, lock);
                 System.out.println();
                 System.out.println(ConsoleFormatter.error(exception.getMessage()));
+                this.input.waitForEnter();
+            } catch (IOException exception) {
+                System.out.println();
+                System.out.println(ConsoleFormatter.error(
+                        "Не удалось записать изменение в CSV: "
+                                + exception.getMessage()));
                 this.input.waitForEnter();
             }
         }
@@ -542,13 +548,10 @@ public final class ConsoleMenu {
         System.out.println();
 
         try {
-            int changes = this.controller.saveChanges();
+            this.controller.saveChanges();
 
             System.out.println(ConsoleFormatter.success(
                     "Каталог сохранён в файл."));
-            System.out.println(
-                    "Изменений записано в CSV: "
-                            + ConsoleFormatter.value(changes));
         } catch (IOException exception) {
             System.out.println(ConsoleFormatter.error(
                     "Не удалось сохранить изменения: "

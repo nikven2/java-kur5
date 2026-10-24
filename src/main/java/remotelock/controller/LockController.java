@@ -30,7 +30,6 @@ public final class LockController {
     private final LockChangeCsvWriter changeCsvWriter;
 
     private Path inputFile;
-    private Lock[] savedSnapshot;
 
     public LockController(
             LockCatalog catalog,
@@ -48,7 +47,6 @@ public final class LockController {
         this.inputFile = Objects.requireNonNull(
                 inputFile,
                 "Имя файла не может быть null");
-        this.savedSnapshot = this.catalog.getAll();
     }
 
     public LockFileReadResult readInputFile() throws IOException {
@@ -61,30 +59,29 @@ public final class LockController {
         }
 
         this.catalog.replaceAll(result.locks());
-        this.savedSnapshot = this.catalog.getAll();
         return result;
     }
 
-    public int saveChanges() throws IOException {
-        Lock[] current = this.catalog.getAll();
-
+    public void saveChanges() throws IOException {
         try (BufferedWriter writer = Files.newBufferedWriter(
                 this.inputFile,
                 StandardCharsets.UTF_8,
                 StandardOpenOption.CREATE,
                 StandardOpenOption.TRUNCATE_EXISTING,
                 StandardOpenOption.WRITE)) {
-            this.fileWriter.write(writer, current);
+            this.fileWriter.write(writer, this.catalog.getAll());
         }
+    }
 
-        int changes = this.changeCsvWriter.appendChanges(
+    public void update(int index, Lock lock) throws IOException {
+        Lock previous = this.catalog.get(index);
+        this.catalog.replace(index, lock);
+
+        this.changeCsvWriter.appendChanges(
                 csvFile(),
-                this.savedSnapshot,
-                current,
+                new Lock[]{previous},
+                new Lock[]{lock},
                 Instant.now());
-
-        this.savedSnapshot = current;
-        return changes;
     }
 
     public void changeInputFile(String fileName) {

@@ -42,7 +42,6 @@ public final class CommandLineView {
         requireDifferentFiles(inputFile, outputFile);
 
         Lock[] previous = this.controller.readLocks(inputFile);
-        this.controller.resetCsv(outputFile);
 
         while (!Thread.currentThread().isInterrupted()) {
             Thread.sleep(period.toMillis());

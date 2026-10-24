@@ -21,20 +21,6 @@ public final class LockChangeCsvWriter {
     private static final String HEADER =
             "timestamp,lock_id,lock_type,lock_name,property,old_value,new_value";
 
-    public void reset(Path outputFile) throws IOException {
-        Path path = requirePath(outputFile);
-
-        try (BufferedWriter writer = Files.newBufferedWriter(
-                path,
-                StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE,
-                StandardOpenOption.TRUNCATE_EXISTING,
-                StandardOpenOption.WRITE)) {
-            writer.write(HEADER);
-            writer.newLine();
-        }
-    }
-
     public int appendChanges(
             Path outputFile,
             Lock[] previousLocks,

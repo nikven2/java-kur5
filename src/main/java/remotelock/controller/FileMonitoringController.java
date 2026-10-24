@@ -36,11 +36,6 @@ public final class FileMonitoringController {
         }
     }
 
-    public void resetCsv(Path outputFile) throws IOException {
-        this.changeCsvWriter.reset(
-                requirePath(outputFile, "CSV файл"));
-    }
-
     public int appendCsvChanges(
             Path outputFile,
             Lock[] previous,
