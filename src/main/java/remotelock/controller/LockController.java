@@ -1,15 +1,20 @@
 package remotelock.controller;
 
 import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.time.Instant;
 import java.util.Objects;
 
 import remotelock.catalog.LockCatalog;
+import remotelock.file.LockChangeCsvWriter;
 import remotelock.file.LockFileReadResult;
 import remotelock.file.LockFileReader;
+import remotelock.file.LockFileWriter;
 import remotelock.lock.Lock;
 import remotelock.lock.LockFactory;
 import remotelock.lock.StatusLock;
@@ -21,17 +26,29 @@ public final class LockController {
     private final LockCatalog catalog;
     private final LockFactory lockFactory;
     private final LockFileReader fileReader;
+    private final LockFileWriter fileWriter;
+    private final LockChangeCsvWriter changeCsvWriter;
 
     private Path inputFile;
+    private Lock[] savedSnapshot;
 
     public LockController(
             LockCatalog catalog,
             LockFactory lockFactory,
             Path inputFile) {
-        this.catalog = Objects.requireNonNull(catalog, "Каталог не может быть null");
-        this.lockFactory = Objects.requireNonNull(lockFactory, "Фабрика замков не может быть null");
+        this.catalog = Objects.requireNonNull(
+                catalog,
+                "Каталог не может быть null");
+        this.lockFactory = Objects.requireNonNull(
+                lockFactory,
+                "Фабрика замков не может быть null");
         this.fileReader = new LockFileReader(lockFactory);
-        this.inputFile = Objects.requireNonNull(inputFile, "Имя файла не может быть null");
+        this.fileWriter = new LockFileWriter();
+        this.changeCsvWriter = new LockChangeCsvWriter();
+        this.inputFile = Objects.requireNonNull(
+                inputFile,
+                "Имя файла не может быть null");
+        this.savedSnapshot = this.catalog.getAll();
     }
 
     public LockFileReadResult readInputFile() throws IOException {
@@ -43,16 +60,37 @@ public final class LockController {
             result = this.fileReader.read(reader);
         }
 
-        for (Lock lock : result.locks()) {
-            this.catalog.add(lock);
+        this.catalog.replaceAll(result.locks());
+        this.savedSnapshot = this.catalog.getAll();
+        return result;
+    }
+
+    public int saveChanges() throws IOException {
+        Lock[] current = this.catalog.getAll();
+
+        try (BufferedWriter writer = Files.newBufferedWriter(
+                this.inputFile,
+                StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING,
+                StandardOpenOption.WRITE)) {
+            this.fileWriter.write(writer, current);
         }
 
-        return result;
+        int changes = this.changeCsvWriter.appendChanges(
+                csvFile(),
+                this.savedSnapshot,
+                current,
+                Instant.now());
+
+        this.savedSnapshot = current;
+        return changes;
     }
 
     public void changeInputFile(String fileName) {
         if (fileName == null || fileName.isBlank()) {
-            throw new IllegalArgumentException("Имя файла не может быть пустым");
+            throw new IllegalArgumentException(
+                    "Имя файла не может быть пустым");
         }
 
         this.inputFile = Path.of(fileName.trim()).normalize();
@@ -60,6 +98,13 @@ public final class LockController {
 
     public Path inputFile() {
         return this.inputFile;
+    }
+
+    public Path csvFile() {
+        Path parent = this.inputFile.getParent();
+        return parent == null
+                ? Path.of("changes.csv")
+                : parent.resolve("changes.csv");
     }
 
     public RemoteControlLockBuilder remoteControl(String name) {

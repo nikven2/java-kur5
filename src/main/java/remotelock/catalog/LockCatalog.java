@@ -10,6 +10,8 @@ public interface LockCatalog {
 
     LockCatalog replace(int index, Lock lock);
 
+    LockCatalog replaceAll(Lock[] locks);
+
     Lock[] getAll();
 
     Lock get(int index);
