@@ -12,7 +12,7 @@ import remotelock.controller.LockController;
 import remotelock.lock.LockFactory;
 
 public final class Main {
-    private static final Path DEFAULT_INPUT_FILE = Path.of("src/locks.txt");
+    private static final Path DEFAULT_INPUT_FILE = Path.of("data/locks.txt");
 
     private Main() {
     }
