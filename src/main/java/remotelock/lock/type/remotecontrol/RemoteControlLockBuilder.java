@@ -1,6 +1,7 @@
 package remotelock.lock.type.remotecontrol;
 
 import java.util.Objects;
+import java.util.UUID;
 
 import remotelock.lock.StatusLock;
 import remotelock.lock.key.Key;
@@ -8,6 +9,7 @@ import remotelock.lock.key.Key;
 public final class RemoteControlLockBuilder {
     private static final String DEFAULT_PROPERTY_VALUE = "Не указано";
 
+    private final UUID id;
     private final String name;
     private final Key key;
 
@@ -16,9 +18,10 @@ public final class RemoteControlLockBuilder {
     private String material = DEFAULT_PROPERTY_VALUE;
     private StatusLock status = StatusLock.UNLOCKED;
 
-    RemoteControlLockBuilder(String name, Key key) {
-        this.name = name;
-        this.key = key;
+    public RemoteControlLockBuilder(UUID id, String name, Key key) {
+        this.id = Objects.requireNonNull(id, "ID замка не может быть null");
+        this.name = Objects.requireNonNull(name, "Имя замка не может быть null");
+        this.key = Objects.requireNonNull(key, "Ключ не может быть null");
     }
 
     public RemoteControlLockBuilder manufacturer(String manufacturer) {
@@ -37,16 +40,19 @@ public final class RemoteControlLockBuilder {
     }
 
     public RemoteControlLockBuilder status(StatusLock status) {
-        this.status = Objects.requireNonNull(status, "Состояние замка не может быть null");
+        this.status = Objects.requireNonNull(
+                status,
+                "Состояние замка не может быть null");
         return this;
     }
 
     public RemoteControlLockBuilder locked() {
-        return this.status(StatusLock.LOCKED);
+        return status(StatusLock.LOCKED);
     }
 
     public RemoteControlLock build() {
         RemoteControlLock lock = new RemoteControlLock(
+                this.id,
                 this.name,
                 this.manufacturer,
                 this.model,

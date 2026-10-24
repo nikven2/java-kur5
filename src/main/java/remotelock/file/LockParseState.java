@@ -11,16 +11,8 @@ final class LockParseState {
         SAFE_LOCK
     }
 
-    private static final Set<String> COMMON_FIELDS = Set.of(
-            "name",
-            "key.name",
-            "key.id",
-            "manufacturer",
-            "model",
-            "material",
-            "status");
-
     private static final Set<String> COMMON_REQUIRED_FIELDS = Set.of(
+            "id",
             "name",
             "key.name",
             "key.id");
@@ -44,8 +36,9 @@ final class LockParseState {
     }
 
     static Set<String> supportedFields(Type state) {
-        if (state == Type.SAFE_LOCK) {
-            return Set.of(
+        return switch (state) {
+            case REMOTE_CONTROL_LOCK -> Set.of(
+                    "id",
                     "name",
                     "key.name",
                     "key.id",
@@ -53,19 +46,36 @@ final class LockParseState {
                     "model",
                     "material",
                     "status",
-                    "code");
-        }
-
-        if (state == Type.REMOTE_CONTROL_LOCK || state == Type.BARRIER_LOCK) {
-            return COMMON_FIELDS;
-        }
-
-        return Set.of();
+                    "remote_control_enabled",
+                    "auto_lock_enabled");
+            case BARRIER_LOCK -> Set.of(
+                    "id",
+                    "name",
+                    "key.name",
+                    "key.id",
+                    "manufacturer",
+                    "model",
+                    "material",
+                    "status",
+                    "automatic_mode_enabled");
+            case SAFE_LOCK -> Set.of(
+                    "id",
+                    "name",
+                    "key.name",
+                    "key.id",
+                    "manufacturer",
+                    "model",
+                    "material",
+                    "status",
+                    "code",
+                    "alarm_enabled");
+            default -> Set.of();
+        };
     }
 
     static Set<String> requiredFields(Type state) {
         if (state == Type.SAFE_LOCK) {
-            return Set.of("name", "key.name", "key.id", "code");
+            return Set.of("id", "name", "key.name", "key.id", "code");
         }
 
         if (state == Type.REMOTE_CONTROL_LOCK || state == Type.BARRIER_LOCK) {

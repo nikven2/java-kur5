@@ -1,14 +1,14 @@
 package remotelock.lock.type.remotecontrol;
 
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
-import remotelock.lock.key.Key;
 import remotelock.lock.Lock;
+import remotelock.lock.key.Key;
 
 public final class RemoteControlLock extends Lock {
     private static final int MIN_BATTERY_LEVEL = 0;
     private static final int MAX_BATTERY_LEVEL = 100;
-
     private static final int MIN_SIGNAL_LEVEL = 0;
     private static final int MAX_SIGNAL_LEVEL = 100;
 
@@ -18,34 +18,20 @@ public final class RemoteControlLock extends Lock {
     private int signalLevel;
     private int remoteOperationsCount;
 
-    RemoteControlLock(String lockName, Key key) {
-        super(lockName, key);
-
-        this.remoteControlEnabled = false;
-        this.autoLockEnabled = false;
-        this.batteryLevel = MAX_BATTERY_LEVEL;
-        this.signalLevel = MAX_SIGNAL_LEVEL;
-        this.remoteOperationsCount = 0;
-    }
-
     RemoteControlLock(
+            UUID id,
             String lockName,
             String manufacturer,
             String model,
             String material,
             Key key) {
-        super(lockName, manufacturer, model, material, key);
-
-        this.remoteControlEnabled = false;
-        this.autoLockEnabled = false;
+        super(id, lockName, manufacturer, model, material, key);
         this.batteryLevel = MAX_BATTERY_LEVEL;
         this.signalLevel = MAX_SIGNAL_LEVEL;
-        this.remoteOperationsCount = 0;
     }
 
     private RemoteControlLock(RemoteControlLock lock) {
         super(lock);
-
         this.remoteControlEnabled = lock.remoteControlEnabled;
         this.autoLockEnabled = lock.autoLockEnabled;
         this.batteryLevel = lock.batteryLevel;
@@ -75,19 +61,15 @@ public final class RemoteControlLock extends Lock {
 
     public RemoteControlLock remoteLock() {
         prepareRemoteOperation();
-
         lockInternal();
         this.remoteOperationsCount++;
-
         return this;
     }
 
     public RemoteControlLock remoteUnlock() {
         prepareRemoteOperation();
-
         unlockInternal();
         this.remoteOperationsCount++;
-
         return this;
     }
 
@@ -128,25 +110,13 @@ public final class RemoteControlLock extends Lock {
                     "Удаленное управление отключено");
         }
 
-        randomizeBatteryLevel();
-        randomizeSignalLevel();
-        requireRemoteOperationAvailable();
-    }
-
-    private void randomizeBatteryLevel() {
         this.batteryLevel = ThreadLocalRandom.current()
                 .nextInt(MIN_BATTERY_LEVEL, MAX_BATTERY_LEVEL + 1);
-    }
-
-    private void randomizeSignalLevel() {
         this.signalLevel = ThreadLocalRandom.current()
                 .nextInt(MIN_SIGNAL_LEVEL, MAX_SIGNAL_LEVEL + 1);
-    }
 
-    private void requireRemoteOperationAvailable() {
         if (this.batteryLevel == 0) {
-            throw new IllegalStateException(
-                    "Батарея замка разряжена");
+            throw new IllegalStateException("Батарея замка разряжена");
         }
 
         if (this.signalLevel == 0) {

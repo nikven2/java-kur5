@@ -1,9 +1,10 @@
 package remotelock.lock.type.barrier;
 
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
-import remotelock.lock.key.Key;
 import remotelock.lock.Lock;
+import remotelock.lock.key.Key;
 
 public final class BarrierLock extends Lock {
     private static final int MIN_MOTOR_TEMPERATURE = 20;
@@ -12,37 +13,21 @@ public final class BarrierLock extends Lock {
     private boolean automaticModeEnabled;
     private boolean vehicleDetected;
     private boolean obstacleDetected;
-    private int motorTemperature;
+    private int motorTemperature = MIN_MOTOR_TEMPERATURE;
     private int passageCount;
 
-    BarrierLock(String lockName, Key key) {
-        super(lockName, key);
-
-        this.automaticModeEnabled = false;
-        this.vehicleDetected = false;
-        this.obstacleDetected = false;
-        this.motorTemperature = MIN_MOTOR_TEMPERATURE;
-        this.passageCount = 0;
-    }
-
     BarrierLock(
+            UUID id,
             String lockName,
             String manufacturer,
             String model,
             String material,
             Key key) {
-        super(lockName, manufacturer, model, material, key);
-
-        this.automaticModeEnabled = false;
-        this.vehicleDetected = false;
-        this.obstacleDetected = false;
-        this.motorTemperature = MIN_MOTOR_TEMPERATURE;
-        this.passageCount = 0;
+        super(id, lockName, manufacturer, model, material, key);
     }
 
     private BarrierLock(BarrierLock lock) {
         super(lock);
-
         this.automaticModeEnabled = lock.automaticModeEnabled;
         this.vehicleDetected = lock.vehicleDetected;
         this.obstacleDetected = lock.obstacleDetected;
@@ -80,8 +65,7 @@ public final class BarrierLock extends Lock {
                     "Автоматический режим отключен");
         }
 
-        randomizeVehicleDetection();
-
+        this.vehicleDetected = ThreadLocalRandom.current().nextBoolean();
         if (!this.vehicleDetected) {
             return this;
         }
@@ -89,7 +73,6 @@ public final class BarrierLock extends Lock {
         prepareOperation();
         raiseBarrierInternal();
         this.passageCount++;
-
         return this;
     }
 
@@ -119,24 +102,21 @@ public final class BarrierLock extends Lock {
     }
 
     private void raiseBarrierInternal() {
-        if (this.obstacleDetected) {
-            throw new IllegalStateException(
-                    "Шлагбаум невозможно поднять: обнаружено препятствие");
-        }
+        requireNoObstacle("поднять");
         unlockInternal();
     }
 
     private void lowerBarrierInternal() {
-        if (this.obstacleDetected) {
-            throw new IllegalStateException(
-                    "Шлагбаум невозможно опустить: обнаружено препятствие");
-        }
+        requireNoObstacle("опустить");
         lockInternal();
     }
 
     private void prepareOperation() {
-        randomizeMotorTemperature();
-        randomizeObstacleDetection();
+        this.motorTemperature = ThreadLocalRandom.current()
+                .nextInt(
+                        MIN_MOTOR_TEMPERATURE,
+                        MAX_MOTOR_TEMPERATURE + 1);
+        this.obstacleDetected = ThreadLocalRandom.current().nextBoolean();
 
         if (this.motorTemperature >= MAX_MOTOR_TEMPERATURE) {
             throw new IllegalStateException(
@@ -144,20 +124,12 @@ public final class BarrierLock extends Lock {
         }
     }
 
-    private void randomizeMotorTemperature() {
-        this.motorTemperature = ThreadLocalRandom.current()
-                .nextInt(
-                        MIN_MOTOR_TEMPERATURE,
-                        MAX_MOTOR_TEMPERATURE + 1);
-    }
-
-    private void randomizeVehicleDetection() {
-        this.vehicleDetected = ThreadLocalRandom.current()
-                .nextBoolean();
-    }
-
-    private void randomizeObstacleDetection() {
-        this.obstacleDetected = ThreadLocalRandom.current()
-                .nextBoolean();
+    private void requireNoObstacle(String operation) {
+        if (this.obstacleDetected) {
+            throw new IllegalStateException(
+                    "Шлагбаум невозможно "
+                            + operation
+                            + ": обнаружено препятствие");
+        }
     }
 }

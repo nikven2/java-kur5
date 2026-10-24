@@ -1,6 +1,7 @@
 package remotelock.lock.type.safe;
 
 import java.util.Objects;
+import java.util.UUID;
 
 import remotelock.lock.StatusLock;
 import remotelock.lock.key.Key;
@@ -8,6 +9,7 @@ import remotelock.lock.key.Key;
 public final class SafeLockBuilder {
     private static final String DEFAULT_PROPERTY_VALUE = "Не указано";
 
+    private final UUID id;
     private final String name;
     private final String accessCode;
     private final Key key;
@@ -17,10 +19,15 @@ public final class SafeLockBuilder {
     private String material = DEFAULT_PROPERTY_VALUE;
     private StatusLock status = StatusLock.UNLOCKED;
 
-    SafeLockBuilder(String name, String accessCode, Key key) {
-        this.name = name;
+    public SafeLockBuilder(
+            UUID id,
+            String name,
+            String accessCode,
+            Key key) {
+        this.id = Objects.requireNonNull(id, "ID замка не может быть null");
+        this.name = Objects.requireNonNull(name, "Имя замка не может быть null");
         this.accessCode = accessCode;
-        this.key = key;
+        this.key = Objects.requireNonNull(key, "Ключ не может быть null");
     }
 
     public SafeLockBuilder manufacturer(String manufacturer) {
@@ -39,16 +46,19 @@ public final class SafeLockBuilder {
     }
 
     public SafeLockBuilder status(StatusLock status) {
-        this.status = Objects.requireNonNull(status, "Состояние замка не может быть null");
+        this.status = Objects.requireNonNull(
+                status,
+                "Состояние замка не может быть null");
         return this;
     }
 
     public SafeLockBuilder locked() {
-        return this.status(StatusLock.LOCKED);
+        return status(StatusLock.LOCKED);
     }
 
     public SafeLock build() {
         SafeLock lock = new SafeLock(
+                this.id,
                 this.name,
                 this.manufacturer,
                 this.model,

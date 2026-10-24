@@ -1,13 +1,12 @@
 package remotelock.lock;
 
+import java.util.UUID;
+
 import remotelock.lock.key.Key;
 import remotelock.lock.key.KeyUtils;
 
 public abstract class Lock {
-    private static final String DEFAULT_PROPERTY_VALUE = "Не указано";
-    private static int countInitLock = 0;
-
-    private final int id;
+    private final UUID id;
 
     protected String lockName;
     protected StatusLock status;
@@ -17,22 +16,14 @@ public abstract class Lock {
     private String material;
     private Key key;
 
-    protected Lock(String name, Key key) {
-        this(
-                name,
-                DEFAULT_PROPERTY_VALUE,
-                DEFAULT_PROPERTY_VALUE,
-                DEFAULT_PROPERTY_VALUE,
-                key);
-    }
-
     protected Lock(
+            UUID id,
             String name,
             String manufacturer,
             String model,
             String material,
             Key key) {
-        this.id = getNewId();
+        this.id = requireId(id);
         this.lockName = requireText(name, "Имя замка");
         this.status = StatusLock.UNLOCKED;
         this.manufacturer = requireText(manufacturer, "Производитель");
@@ -51,7 +42,7 @@ public abstract class Lock {
         this.key = lock.key;
     }
 
-    public final int id() {
+    public final UUID id() {
         return this.id;
     }
 
@@ -127,7 +118,8 @@ public abstract class Lock {
     public final String checkState() {
         return "ID=" + this.id
                 + ", название=" + this.lockName
-                + ", состояние=" + (this.isLocked() ? "заблокирован" : "разблокирован")
+                + ", состояние="
+                + (this.isLocked() ? "заблокирован" : "разблокирован")
                 + ", производитель=" + this.manufacturer
                 + ", модель=" + this.model
                 + ", материал=" + this.material
@@ -136,7 +128,8 @@ public abstract class Lock {
 
     protected final void requireValidKey(Key key) {
         if (!acceptsKey(requireKey(key))) {
-            throw new IllegalArgumentException("Этот ключ не подходит к устройству");
+            throw new IllegalArgumentException(
+                    "Этот ключ не подходит к устройству");
         }
     }
 
@@ -150,8 +143,11 @@ public abstract class Lock {
 
     public abstract Lock clone();
 
-    private static int getNewId() {
-        return countInitLock++;
+    private static UUID requireId(UUID id) {
+        if (id == null) {
+            throw new IllegalArgumentException("ID замка не может быть null");
+        }
+        return id;
     }
 
     private static Key requireKey(Key key) {
@@ -163,7 +159,8 @@ public abstract class Lock {
 
     private static String requireText(String value, String fieldName) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(fieldName + " не может быть пустым");
+            throw new IllegalArgumentException(
+                    fieldName + " не может быть пустым");
         }
 
         return value.trim();
