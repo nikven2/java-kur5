@@ -1,0 +1,6 @@
+package remotelock.protocol;
+
+public enum Command {
+    LIST, GET, LOCK, UNLOCK, REMOTE_LOCK, REMOTE_UNLOCK,
+    RAISE_BARRIER, LOWER_BARRIER, PROCESS_VEHICLE, RESET_BLOCKING
+}
