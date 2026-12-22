@@ -99,6 +99,13 @@ public final class RemoteControlLock extends Lock {
         return this.remoteOperationsCount;
     }
 
+    public void refreshTelemetry() {
+        this.batteryLevel = ThreadLocalRandom.current()
+                .nextInt(MIN_BATTERY_LEVEL, MAX_BATTERY_LEVEL + 1);
+        this.signalLevel = ThreadLocalRandom.current()
+                .nextInt(MIN_SIGNAL_LEVEL, MAX_SIGNAL_LEVEL + 1);
+    }
+
     @Override
     public RemoteControlLock clone() {
         return new RemoteControlLock(this);
@@ -110,10 +117,7 @@ public final class RemoteControlLock extends Lock {
                     "Удаленное управление отключено");
         }
 
-        this.batteryLevel = ThreadLocalRandom.current()
-                .nextInt(MIN_BATTERY_LEVEL, MAX_BATTERY_LEVEL + 1);
-        this.signalLevel = ThreadLocalRandom.current()
-                .nextInt(MIN_SIGNAL_LEVEL, MAX_SIGNAL_LEVEL + 1);
+        refreshTelemetry();
 
         if (this.batteryLevel == 0) {
             throw new IllegalStateException("Батарея замка разряжена");

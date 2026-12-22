@@ -4,8 +4,9 @@ import java.io.IOException;
 import java.util.NoSuchElementException;
 
 import remotelock.client.LockClient;
-import remotelock.console.ConsoleMenu;
-import remotelock.protocol.*;
+import remotelock.client.StatisticsReceiver;
+import remotelock.console.*;
+import remotelock.protocol.NetworkConfig;
 
 public final class Main {
     private Main() {
@@ -13,21 +14,31 @@ public final class Main {
 
     public static void main(String[] args) {
         try {
-            if (args.length == 1 && (args[0].equals("-h") || args[0].equals("--help"))) {
-                System.out.println("Использование: -i (интерактивно), -o (разовый вывод), -h (справка)");
+            CommandLineOptions options = CommandLineOptions.parse(args);
+            if (options.mode() == CommandLineOptions.Mode.HELP) {
+                CommandLineView.printHelp();
                 return;
             }
-            LockClient client = new LockClient(NetworkConfig.load());
-            if (args.length == 0 || (args.length == 1 && (args[0].equals("-i") || args[0].equals("--interactive")))) {
-                new ConsoleMenu(client).run();
-            } else if (args.length == 1 && (args[0].equals("-o") || args[0].equals("--once"))) {
-                ConsoleMenu.require(client.request(Request.of(Command.LIST, null)))
-                        .locks().forEach(ConsoleMenu::printDetails);
-            } else {
-                throw new IllegalArgumentException("Неизвестный режим; используйте -h");
+            NetworkConfig config = NetworkConfig.load();
+            LockClient client = new LockClient(config);
+            CommandLineView view = new CommandLineView(client);
+            if (options.mode() != CommandLineOptions.Mode.REPLACE) view.selectFile(options.inputFile());
+            switch (options.mode()) {
+                case INTERACTIVE -> {
+                    try (StatisticsReceiver receiver = new StatisticsReceiver(config)) {
+                        new ConsoleMenu(client, receiver).run();
+                    }
+                }
+                case ONCE -> view.printOnce();
+                case WATCH -> view.watch(options.periodMillis());
+                case CSV -> view.exportChanges(options.outputFile(), options.periodMillis());
+                case REPLACE -> view.replace(options.inputFile(), options.outputFile());
+                case HELP -> throw new IllegalStateException("Некорректный режим");
             }
         } catch (NoSuchElementException ignored) {
             // End of input.
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         } catch (IOException | IllegalArgumentException | IllegalStateException e) {
             System.err.println("Ошибка клиента: " + e.getMessage());
             System.exit(1);

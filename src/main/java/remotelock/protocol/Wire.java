@@ -120,7 +120,11 @@ public final class Wire {
         writeUuid(out, lock.keyId());
         out.writeUTF(lock.keyName());
         out.writeByte(lock.status().ordinal());
-        switch (lock.details()) {
+        writeDetails(out, lock.details());
+    }
+
+    private static void writeDetails(DataOutputStream out, LockState.Details details) throws IOException {
+        switch (details) {
             case LockState.Remote remote -> {
                 out.writeByte(0);
                 out.writeBoolean(remote.remoteControl());
@@ -156,7 +160,12 @@ public final class Wire {
         UUID keyId = readUuid(in);
         String keyName = in.readUTF();
         StatusLock status = readEnum(in, StatusLock.values());
-        LockState.Details details = switch (in.readUnsignedByte()) {
+        LockState.Details details = readDetails(in);
+        return new LockState(id, name, manufacturer, model, material, keyId, keyName, status, details);
+    }
+
+    private static LockState.Details readDetails(DataInputStream in) throws IOException {
+        return switch (in.readUnsignedByte()) {
             case 0 -> new LockState.Remote(in.readBoolean(), in.readBoolean(),
                     in.readInt(), in.readInt(), in.readInt());
             case 1 -> new LockState.Barrier(in.readBoolean(), in.readBoolean(),
@@ -165,7 +174,41 @@ public final class Wire {
                     in.readInt(), in.readInt());
             default -> throw new IOException("Неизвестный тип замка");
         };
-        return new LockState(id, name, manufacturer, model, material, keyId, keyName, status, details);
+    }
+
+    public static byte[] encodeStatistics(Statistics statistics) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(bytes)) {
+            out.writeByte(VERSION);
+            out.writeLong(statistics.timestamp());
+            out.writeInt(statistics.readings().size());
+            for (Statistics.Reading reading : statistics.readings()) {
+                writeUuid(out, reading.id());
+                out.writeUTF(reading.name());
+                out.writeByte(reading.status().ordinal());
+                writeDetails(out, reading.details());
+            }
+        }
+        byte[] payload = bytes.toByteArray();
+        checkLength(payload.length);
+        return payload;
+    }
+
+    public static Statistics decodeStatistics(byte[] payload) throws IOException {
+        try (DataInputStream in = input(payload)) {
+            long timestamp = in.readLong();
+            int count = in.readInt();
+            if (count < 0 || count > payload.length / 28) {
+                throw new IOException("Некорректное количество показаний");
+            }
+            List<Statistics.Reading> readings = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                readings.add(new Statistics.Reading(readUuid(in), in.readUTF(),
+                        readEnum(in, StatusLock.values()), readDetails(in)));
+            }
+            requireEnd(in);
+            return new Statistics(timestamp, readings);
+        }
     }
 
     private static DataInputStream input(byte[] payload) throws IOException {

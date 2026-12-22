@@ -41,6 +41,22 @@ public final class NetworkConfig {
         return Path.of(required("server.data"));
     }
 
+    public String statisticsHost() {
+        return required("statistics.host");
+    }
+
+    public int statisticsPort() {
+        return number("statistics.port", 1, 65535);
+    }
+
+    public int updateMillis() {
+        return number("server.update.ms", 100, 3_600_000);
+    }
+
+    public int statisticsMillis() {
+        return number("statistics.period.ms", 100, 3_600_000);
+    }
+
     private String required(String key) {
         String value = properties.getProperty(key);
         if (value == null || value.isBlank()) {

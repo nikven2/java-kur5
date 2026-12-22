@@ -2,6 +2,7 @@ package remotelock.server;
 
 import java.io.IOException;
 import java.net.*;
+import java.util.concurrent.Executors;
 import remotelock.protocol.*;
 
 public final class TcpServer {
@@ -14,11 +15,13 @@ public final class TcpServer {
     }
 
     public void run() throws IOException {
-        try (ServerSocket server = new ServerSocket()) {
+        try (ServerSocket server = new ServerSocket();
+             var workers = Executors.newVirtualThreadPerTaskExecutor()) {
             server.bind(new InetSocketAddress(config.bindHost(), config.serverPort()));
             System.out.printf("TCP: %s:%d%n", config.bindHost(), config.serverPort());
             while (!Thread.currentThread().isInterrupted()) {
-                handle(server.accept());
+                Socket socket = server.accept();
+                workers.submit(() -> handle(socket));
             }
         }
     }

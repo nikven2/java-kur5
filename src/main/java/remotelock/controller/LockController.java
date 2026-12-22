@@ -7,8 +7,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.HashSet;
+import java.util.UUID;
 
 import remotelock.catalog.LockCatalog;
 import remotelock.file.LockChangeCsvWriter;
@@ -58,18 +61,28 @@ public final class LockController {
             result = this.fileReader.read(reader);
         }
 
-        this.catalog.replaceAll(result.locks());
+        Lock[] locks = result.locks();
+        var ids = new HashSet<UUID>();
+        for (Lock lock : locks) {
+            if (!ids.add(lock.id())) {
+                throw new IllegalArgumentException("Повторяющийся ID замка: " + lock.id());
+            }
+        }
+        this.catalog.replaceAll(locks);
         return result;
     }
 
     public void saveChanges() throws IOException {
-        try (BufferedWriter writer = Files.newBufferedWriter(
-                this.inputFile,
-                StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE,
-                StandardOpenOption.TRUNCATE_EXISTING,
-                StandardOpenOption.WRITE)) {
-            this.fileWriter.write(writer, this.catalog.getAll());
+        Path target = this.inputFile.toAbsolutePath().normalize();
+        Path temporary = Files.createTempFile(target.getParent(), ".locks-", ".tmp");
+        try {
+            try (BufferedWriter writer = Files.newBufferedWriter(
+                    temporary, StandardCharsets.UTF_8, StandardOpenOption.TRUNCATE_EXISTING)) {
+                this.fileWriter.write(writer, this.catalog.getAll());
+            }
+            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temporary);
         }
     }
 

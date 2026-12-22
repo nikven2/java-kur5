@@ -110,6 +110,11 @@ public final class SafeLock extends Lock {
         return this.vibrationLevel;
     }
 
+    public void refreshTelemetry() {
+        this.vibrationLevel = ThreadLocalRandom.current()
+                .nextInt(MIN_VIBRATION_LEVEL, MAX_VIBRATION_LEVEL + 1);
+    }
+
     @Override
     public SafeLock clone() {
         return new SafeLock(this);
@@ -120,10 +125,7 @@ public final class SafeLock extends Lock {
             throw new IllegalStateException("Сейф заблокирован");
         }
 
-        this.vibrationLevel = ThreadLocalRandom.current()
-                .nextInt(
-                        MIN_VIBRATION_LEVEL,
-                        MAX_VIBRATION_LEVEL + 1);
+        refreshTelemetry();
 
         if (this.alarmEnabled
                 && this.vibrationLevel == MAX_VIBRATION_LEVEL) {

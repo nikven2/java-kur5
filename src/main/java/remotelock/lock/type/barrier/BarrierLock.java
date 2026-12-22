@@ -96,6 +96,13 @@ public final class BarrierLock extends Lock {
         return this.passageCount;
     }
 
+    public void refreshTelemetry() {
+        this.vehicleDetected = ThreadLocalRandom.current().nextBoolean();
+        this.obstacleDetected = ThreadLocalRandom.current().nextBoolean();
+        this.motorTemperature = ThreadLocalRandom.current()
+                .nextInt(MIN_MOTOR_TEMPERATURE, MAX_MOTOR_TEMPERATURE + 1);
+    }
+
     @Override
     public BarrierLock clone() {
         return new BarrierLock(this);

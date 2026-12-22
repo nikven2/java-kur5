@@ -36,13 +36,48 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <version>3.4.2</version>
-                <configuration>
-                    <archive>
-                        <manifest>
-                            <mainClass>remotelock.Main</mainClass>
-                        </manifest>
-                    </archive>
-                </configuration>
+                <executions>
+                    <execution>
+                        <id>default-jar</id>
+                        <configuration>
+                            <includes>
+                                <include>remotelock/Main*.class</include>
+                                <include>remotelock/client/**</include>
+                                <include>remotelock/console/**</include>
+                                <include>remotelock/protocol/**</include>
+                                <include>remotelock/lock/StatusLock.class</include>
+                            </includes>
+                            <archive>
+                                <manifest>
+                                    <mainClass>remotelock.Main</mainClass>
+                                </manifest>
+                            </archive>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>server-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                        <configuration>
+                            <classifier>server</classifier>
+                            <includes>
+                                <include>remotelock/server/**</include>
+                                <include>remotelock/protocol/**</include>
+                                <include>remotelock/lock/**</include>
+                                <include>remotelock/catalog/**</include>
+                                <include>remotelock/controller/**</include>
+                                <include>remotelock/file/**</include>
+                            </includes>
+                            <archive>
+                                <manifest>
+                                    <mainClass>remotelock.server.ServerMain</mainClass>
+                                </manifest>
+                            </archive>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
